@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.1
+
+### CLI
+
+- `check-update` corrigido: comparava contra `github releases/latest`, que fica travado em `v1.0.0` (o publish workflow só cria git tags, nunca um Release) — reportava "up to date" mesmo com o npm muitas versões à frente. Agora consulta o registry do npm, a mesma fonte usada por `update`
+- `update` corrigido: após `npm install -g @latest`, o processo continuava rodando com `SKILL_WRAPPERS`/`AGENTS` antigos já carregados em memória — sobrescrevia os arquivos de skill no disco corretamente, mas gerava os slash commands a partir da lista antiga, deixando skills novas (ex: `create-workflow`) sem comando registrado. Agora reexecuta um processo novo (`update --offline`) após o `npm install -g`, garantindo que o código recém-instalado seja o que gera os wrappers
+
 ## v1.9.0
 
 ### Skills

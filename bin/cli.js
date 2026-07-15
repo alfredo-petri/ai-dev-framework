@@ -111,6 +111,16 @@ function fetchJSON(url) {
   });
 }
 
+function fetchText(url) {
+  return new Promise((resolve) => {
+    https.get(url, { headers: { 'User-Agent': 'ai-dev-framework-cli' } }, (res) => {
+      let data = '';
+      res.on('data', chunk => data += chunk);
+      res.on('end', () => resolve(res.statusCode === 200 ? data : null));
+    }).on('error', () => resolve(null));
+  });
+}
+
 function compareVersions(a, b) {
   const pa = a.split('.').map(Number);
   const pb = b.split('.').map(Number);
@@ -519,15 +529,19 @@ async function checkUpdate(offline = false) {
 
   process.stdout.write(`Checking for updates (installed: v${installed})... `);
 
-  const release = await fetchJSON(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`);
+  // npm registry is the source of truth: it's what "update" actually installs.
+  // GitHub releases/latest is NOT used — the publish workflow only pushes git
+  // tags, it never creates Release objects, so that endpoint stays pinned to
+  // whatever release was last created by hand (indefinitely stale otherwise).
+  const pkg = await fetchJSON('https://registry.npmjs.org/@alfredo-petri%2fai-dev-framework/latest');
   recordCheck();
 
-  if (!release || !release.tag_name) {
-    console.log(c.yellow('could not reach GitHub. Skipping.'));
+  if (!pkg || !pkg.version) {
+    console.log(c.yellow('could not reach npm registry. Skipping.'));
     return { upToDate: true };
   }
 
-  const latest = release.tag_name.replace(/^v/, '');
+  const latest = pkg.version;
 
   if (compareVersions(latest, installed) <= 0) {
     console.log(c.green('up to date ✓'));
@@ -538,10 +552,15 @@ async function checkUpdate(offline = false) {
   console.log(`  Installed : v${installed}`);
   console.log(`  Latest    : ${c.yellow(`v${latest}`)}`);
 
-  if (release.body) {
-    console.log('\n── What\'s new ──────────────────────────────────────');
-    console.log(release.body.trim());
-    console.log('────────────────────────────────────────────────────');
+  const changelog = await fetchText(`https://raw.githubusercontent.com/${GITHUB_REPO}/master/CHANGELOG.md`);
+  if (changelog) {
+    const escaped = latest.replace(/\./g, '\\.');
+    const match = changelog.match(new RegExp(`## v${escaped}[\\s\\S]*?(?=\\n## v|$)`));
+    if (match) {
+      console.log('\n── What\'s new ──────────────────────────────────────');
+      console.log(match[0].trim());
+      console.log('────────────────────────────────────────────────────');
+    }
   }
 
   console.log(`\nRun ${c.bold('"ai-dev-framework update"')} to install the latest version.`);
@@ -579,19 +598,19 @@ async function update(offline = false) {
     process.exit(1);
   }
 
-  console.log('\nApplying files...');
-  install(true);
-
-  console.log('\nRe-linking agents...');
-  for (const [, cfg] of Object.entries(AGENTS)) {
-    if (cfg.detect()) cfg.link();
+  // This process already has the OLD bin/cli.js parsed into memory (SKILL_WRAPPERS,
+  // AGENTS, etc. were captured at startup, before npm just overwrote the file on
+  // disk). Applying files / re-linking in-process would copy fresh skill content
+  // but generate wrapper commands from the stale in-memory registry — silently
+  // missing any skill/agent added in the version just installed. Re-exec into a
+  // fresh process so it loads the just-installed code from disk.
+  console.log('\nApplying files (re-launching with updated CLI)...');
+  try {
+    execSync(`node "${process.argv[1]}" update --offline`, { stdio: 'inherit' });
+  } catch {
+    console.error(c.red('\n✗ Post-update apply failed. Run "ai-dev-framework update --offline" manually.'));
+    process.exit(1);
   }
-  for (const [, ide] of Object.entries(IDES)) {
-    if (ide.supportsGlobal && ide.detectGlobal()) ide.linkGlobal();
-  }
-
-  recordCheck();
-  console.log(`\n${c.green('✓')} Update complete.`);
 }
 
 async function checkUpdateIfNeeded() {
