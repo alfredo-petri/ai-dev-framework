@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.9.0
+
+### Skills
+
+- Nova skill `create-workflow` para criar workflows padronizados (rules, skills e templates integrados) com anatomia correta e checkpoints de segurança, baseada no processo `/create-workflow`
+- Slash command registrado: `/ai-df-skill-create-workflow` (total: 27 slash commands)
+
+### CLI / Docs
+
+- `SKILL_WRAPPERS` atualizado para distribuir `ai-df-skill-create-workflow` em Claude, Codex, Copilot, opencode e Antigravity
+- README atualizado com contagem real de 27 skills/slash commands em todas as tabelas e listas
+
 ## v1.8.0
 
 ### CLI

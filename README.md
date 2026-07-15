@@ -16,12 +16,12 @@ Instala o framework em `~/.ai-dev-framework/` e injeta referência automática n
 
 | Comando | Agent | Config injetada |
 |---------|-------|-----------------|
-| `link claude` | Claude Code | `~/.claude/CLAUDE.md` + 26 slash commands em `~/.claude/commands/` |
-| `link codex` | OpenAI Codex CLI | `~/.codex/AGENTS.md` + 26 skills em `~/.codex/skills/` |
-| `link copilot` | GitHub Copilot CLI (`copilot` binary) | 26 skills em `~/.copilot/skills/` |
+| `link claude` | Claude Code | `~/.claude/CLAUDE.md` + 27 slash commands em `~/.claude/commands/` |
+| `link codex` | OpenAI Codex CLI | `~/.codex/AGENTS.md` + 27 skills em `~/.codex/skills/` |
+| `link copilot` | GitHub Copilot CLI (`copilot` binary) | 27 skills em `~/.copilot/skills/` |
 | `link gemini` | Gemini CLI | `~/.gemini/GEMINI.md` |
-| `link opencode` | opencode | 26 skills em `~/.agents/skills/` |
-| `link antigravity` | Antigravity CLI (`agy`) | `~/.gemini/antigravity-cli/AGENTS.md` + 26 skills em `~/.gemini/antigravity-cli/skills/` |
+| `link opencode` | opencode | 27 skills em `~/.agents/skills/` |
+| `link antigravity` | Antigravity CLI (`agy`) | `~/.gemini/antigravity-cli/AGENTS.md` + 27 skills em `~/.gemini/antigravity-cli/skills/` |
 | `link --all` | Todos os CLI agents detectados + IDEs globais detectadas | — |
 
 `link --all` também injeta automaticamente a config global nas IDEs detectadas (Cursor, Windsurf e Antigravity IDE), sem necessidade de rodar `inject --global` separado.
@@ -53,7 +53,7 @@ ai-dev-framework inject --global antigravityide
 | Windsurf | project + global | `.windsurfrules` / `~/.codeium/windsurf/memories/global_rules.md` |
 | Antigravity IDE | project + global | `.agent/rules/ai-dev-framework.md` + `.agent/workflows/` / `~/.gemini/antigravity-ide/global_workflows/` |
 
-Suporte ao Antigravity CLI e Antigravity IDE baseado no PR #2 de @ildopetrijunior, adaptado ao fluxo atual de 26 wrappers e symlinks do framework.
+Suporte ao Antigravity CLI e Antigravity IDE baseado no PR #2 de @ildopetrijunior, adaptado ao fluxo atual de 27 wrappers e symlinks do framework.
 
 ### Comandos disponíveis
 
@@ -507,6 +507,19 @@ Gera Mermaid para fluxogramas, arquitetura, sequência, ERD, classes e Gantt. Qu
 
 ---
 
+### create-workflow
+
+Cria workflows padronizados com rules, skills e templates integrados.
+
+```
+/ai-df-skill-create-workflow
+criar um workflow de deploy para staging com checkpoint antes do push
+```
+
+Levanta propósito, classifica o workflow, desenha steps/checkpoints, identifica rules e skills necessárias e monta `.context/workflows/<nome>/` com `workflow.md`, `rules/` e `skills/` seguindo anatomia completa.
+
+---
+
 ## Tools
 
 Operações atômicas. Base da hierarquia — usadas por skills e sub-agents. No Claude Code, invocadas implicitamente; referencie diretamente quando necessário.
@@ -614,6 +627,7 @@ ai-dev-framework/
 │   ├── open-framework-issue.md
 │   ├── project-init.md
 │   ├── create-flowchart.md
+│   ├── create-workflow.md
 │   ├── search-update.md
 │   └── update.md
 ├── templates/                       # Templates para specs
@@ -633,7 +647,7 @@ ai-dev-framework/
 
 ## Skills no opencode
 
-Após `ai-dev-framework link opencode`, 26 skills ficam disponíveis em `~/.agents/skills/`:
+Após `ai-dev-framework link opencode`, 27 skills ficam disponíveis em `~/.agents/skills/`:
 
 ```
 ai-df-agent-bugfix
@@ -662,6 +676,7 @@ ai-df-skill-close-github-issue
 ai-df-skill-open-framework-issue
 ai-df-skill-project-init
 ai-df-skill-create-flowchart
+ai-df-skill-create-workflow
 ai-df-skill-search-update
 ai-df-skill-update
 ```
@@ -670,7 +685,7 @@ O opencode carrega automaticamente skills de `~/.agents/skills/` — nenhuma con
 
 ## Slash commands no Claude Code
 
-Após `ai-dev-framework link claude`, 26 slash commands ficam disponíveis:
+Após `ai-dev-framework link claude`, 27 slash commands ficam disponíveis:
 
 ```
 /ai-df-agent-bugfix
@@ -699,6 +714,7 @@ Após `ai-dev-framework link claude`, 26 slash commands ficam disponíveis:
 /ai-df-skill-open-framework-issue
 /ai-df-skill-project-init
 /ai-df-skill-create-flowchart
+/ai-df-skill-create-workflow
 /ai-df-skill-search-update
 /ai-df-skill-update
 ```
