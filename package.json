@@ -1,6 +1,6 @@
 {
   "name": "@alfredo-petri/ai-dev-framework",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "description": "Portable engineering skills, workflow planning and handoff checks over MCP or the CLI",
   "scripts": {
     "test": "node --test test/*.test.js",

@@ -19,20 +19,20 @@ The [CSV example](examples/csv.js) starts a real stdio client and server. A prop
 
 ## Connect an MCP client
 
-With Node.js 22.12+ and npm, use the [versioned npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framework/v/1.12.0) directly. Example for stdio clients using `mcpServers`:
+With Node.js 22.12+ and npm, use the [versioned npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framework/v/1.12.1) directly. Example for stdio clients using `mcpServers`:
 
 ```json
 {
   "mcpServers": {
     "ai-dev-framework": {
       "command": "npx",
-      "args": ["-y", "@alfredo-petri/ai-dev-framework@1.12.0", "mcp"]
+      "args": ["-y", "@alfredo-petri/ai-dev-framework@1.12.1", "mcp"]
     }
   }
 }
 ```
 
-The first run downloads the package. No `install` or `link` command is required for MCP. For offline use, run `npm install --save-exact --include=optional @alfredo-petri/ai-dev-framework@1.12.0` first, then configure the client to run `node` with the absolute path to `node_modules/@alfredo-petri/ai-dev-framework/bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
+The first run downloads the package. No `install` or `link` command is required for MCP. For offline use, run `npm install --save-exact --include=optional @alfredo-petri/ai-dev-framework@1.12.1` first, then configure the client to run `node` with the absolute path to `node_modules/@alfredo-petri/ai-dev-framework/bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
 
 - **`search_skills`** — Send `{"query":"risk matrix"}` or `{}` to discover matching names, families and descriptions.
 - **`load_skill`** — Request `{"name":"ai-df-skill-build-risk-matrix"}` to read one document by ID.
@@ -44,7 +44,7 @@ See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. 
 
 ## Run a supervised workflow
 
-On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@1.12.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
+On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@1.12.1 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
 
 | Goal | Additional MCP tools |
 |---|---|
@@ -91,7 +91,7 @@ Read [migration and rollback](docs/migration.md) before upgrading a previous ins
 
 ## CI and releases
 
-PR checks cover the native CLI on Node 18 and the full catalog, SDK and packaged demo on Node 22.12 and 24. The [release workflow](.github/workflows/npm-publish.yml) runs only on `master` for a matching `chore(release): vX.Y.Z` commit. It uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions OIDC and verifies the changelog and npm source commit before completing a tag and GitHub Release. On a partial failure, inspect the registry and rerun the original job. Stop on conflicting provenance. Never repoint a tag or reuse a version; pin the previous good package while preparing a correction.
+PR checks cover the native CLI on Node 18 and the full catalog, SDK and packaged demo on Node 22.12 and 24. The [release workflow](.github/workflows/npm-publish.yml) runs only on `master` for a matching `chore(release): vX.Y.Z` commit. It uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions OIDC and verifies the changelog, then waits up to 15 minutes for npm to serve the package and checks its source commit before completing a tag and GitHub Release. On a partial failure, inspect the registry and rerun the original job. Stop on conflicting provenance. Never repoint a tag or reuse a version; pin the previous good package while preparing a correction.
 
 ## License
 

@@ -4,7 +4,7 @@
 
 ## First check
 
-Use Node 22.13+ with optional dependencies, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts --include=optional` from this checkout. The CLI examples use `node bin/cli.js` from here. With the published package, use `npx -y @alfredo-petri/ai-dev-framework@1.12.0` instead.
+Use Node 22.13+ with optional dependencies, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts --include=optional` from this checkout. The CLI examples use `node bin/cli.js` from here. With the published package, use `npx -y @alfredo-petri/ai-dev-framework@1.12.1` instead.
 
 1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. For example, with OpenSSL 3:
 
