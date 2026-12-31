@@ -27,7 +27,21 @@ jobs:
       - run: npm run demo
       - name: Publish a new version with npm trusted publishing
         if: steps.plan.outputs.publish == 'true'
-        run: npm publish --ignore-scripts --access public --registry=https://registry.npmjs.org/
+        run: |
+          if [[ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" || -z "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ]]; then
+            echo "::error::GitHub OIDC is unavailable. Check id-token: write and the runner."
+            exit 1
+          fi
+          logs="$RUNNER_TEMP/npm-publish-logs"
+          if ! npm publish --ignore-scripts --access public --registry=https://registry.npmjs.org/ --logs-dir="$logs"; then
+            # npm normally collapses exchange failures into ENEEDAUTH. Never print raw logs.
+            if grep -qs 'Failed token exchange request' "$logs"/*.log; then
+              echo "::error::npm rejected GitHub's identity. Check the npm trusted publisher for $GITHUB_REPOSITORY, workflow npm-publish.yml, no environment, direct publish enabled."
+            elif grep -qs 'Failed to fetch id_token from GitHub' "$logs"/*.log; then
+              echo "::error::GitHub did not issue an OIDC identity for this job."
+            fi
+            exit 1
+          fi
       - name: Verify registry provenance before tagging
         id: verified
         run: node .github/release.cjs --verify-npm
