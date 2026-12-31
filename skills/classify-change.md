@@ -18,7 +18,7 @@ Primeiro passo de agents que iniciam implementação (`bugfix-agent`, `component
 | "melhorar", "refatorar", "otimizar", "reorganizar", "extrair" | **improvement** |
 | "componente", "criar componente", "extrair componente" | **component** |
 
-3. Quando ambíguo, preferir classificação mais conservadora (fix > improvement > feature)
+3. Se o usuário quer apenas uma explicação, não iniciar implementação. Quando houver mais de uma interpretação com impactos diferentes, apresentar as alternativas e perguntar qual comportamento é esperado.
 4. Registrar classificação e razão
 
 ## Saída esperada

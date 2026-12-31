@@ -1,0 +1,41 @@
+name: Package quality
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22.12.0', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts --include=optional
+      - run: npm test
+      - run: npm run demo
+      - name: Install the packed CLI in an empty directory
+        run: |
+          archive=$(npm pack --silent)
+          target=$(mktemp -d)
+          npm install --ignore-scripts --include=optional --prefix "$target" "$PWD/$archive"
+          cd "$target"
+          export HOME="$target"
+          node node_modules/@alfredo-petri/ai-dev-framework/examples/csv.js
+          node_modules/.bin/ai-dev-framework install
+          node_modules/.bin/ai-dev-framework link codex
+          node_modules/.bin/ai-dev-framework uninstall
+  legacy-cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - run: npm ci --ignore-scripts --omit=optional
+      - run: node --test test/cli.test.js

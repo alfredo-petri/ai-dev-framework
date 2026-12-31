@@ -1,12 +1,24 @@
 {
   "name": "@alfredo-petri/ai-dev-framework",
-  "version": "1.9.1",
-  "description": "Portable AI development framework — agents, sub-agents, skills and tools for AI-assisted development",
+  "version": "1.10.0",
+  "description": "Portable engineering skills, workflow planning and handoff checks over MCP or the CLI",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node examples/csv.js",
+    "benchmark": "node examples/benchmark.js"
+  },
   "bin": {
     "ai-dev-framework": "bin/cli.js"
   },
   "files": [
     "bin/",
+    "docs/mark.svg",
+    "docs/cli.pt-BR.md",
+    "docs/workflows.md",
+    "docs/migration.md",
+    "docs/comparison.md",
+    "docs/research/adf-3/",
+    "examples/",
     "agents/",
     "sub-agents/",
     "skills/",
@@ -41,5 +53,11 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alfredo-petri/ai-dev-framework.git"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "optionalDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3"
   }
 }

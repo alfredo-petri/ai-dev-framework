@@ -6,6 +6,8 @@
 
 Invocada pelo sub-agent `test-engineer` após `read-project-context`. Usada para decidir quais tipos de teste criar para cada arquivo/fluxo alterado.
 
+Não usar para estimar prazo ou aprovar uma entrega. Se não houver um contrato verificável, pedir o resultado esperado antes de escolher os testes. Para registrar a matriz, consultar `templates/report-template.md` sob demanda.
+
 ## Procedimento
 
 1. Listar todos os arquivos e fluxos alterados
@@ -40,3 +42,5 @@ Matriz contendo:
 - Mocks necessários
 - Cenários não cobertos e justificativa
 - Gaps de infraestrutura identificados
+
+Exemplo: para exportação CSV, tratar a inclusão de registros retidos como risco de divulgação indevida. Verificar o filtro com um registro excluído, a serialização com aspas e vírgulas e a saída integrada com o cabeçalho e a ordem contratados. Registrar separadamente cenários propostos e testes efetivamente executados.

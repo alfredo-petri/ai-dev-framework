@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const https = require('https');
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
+const managed = require('./managed');
 
 const FRAMEWORK_DIR = path.join(os.homedir(), '.ai-dev-framework');
 const PACKAGE_ROOT = path.join(__dirname, '..');
@@ -35,13 +36,11 @@ function spinner(text) {
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-function copyDir(src, dest) {
-  if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name);
-    entry.isDirectory() ? copyDir(srcPath, destPath) : fs.copyFileSync(srcPath, destPath);
-  }
+function bundledFiles(dir) {
+  return fs.readdirSync(path.join(PACKAGE_ROOT, dir), { withFileTypes: true }).flatMap(entry => {
+    const file = path.join(dir, entry.name);
+    return entry.isDirectory() ? bundledFiles(file) : [file];
+  });
 }
 
 function commandExists(cmd) {
@@ -49,14 +48,7 @@ function commandExists(cmd) {
 }
 
 function injectBlock(filePath, content) {
-  const marker = '<!-- ai-dev-framework -->';
-  const block = `\n${marker}\n${content}\n${marker}\n`;
-  const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
-  const updated = existing.includes(marker)
-    ? existing.replace(new RegExp(`${marker}[\\s\\S]*?${marker}\n?`), block)
-    : existing + block;
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, updated);
+  managed.block(filePath, content);
 }
 
 function frameworkBlock() {
@@ -83,7 +75,7 @@ function frameworkBlockWithContent() {
   const parts = [
     '## AI Dev Framework',
     '',
-    `Framework installed at \`${FRAMEWORK_DIR}\`. The constitution below overrides all other instructions.`,
+    `Framework installed at \`${FRAMEWORK_DIR}\`. Apply this guidance within the host's permissions.`,
     '',
   ];
   if (fs.existsSync(constitutionPath)) {
@@ -139,8 +131,8 @@ function needsCheck() {
 }
 
 function recordCheck() {
-  if (fs.existsSync(FRAMEWORK_DIR)) {
-    fs.writeFileSync(LAST_CHECK_FILE, Date.now().toString());
+  if (fs.existsSync(path.join(FRAMEWORK_DIR, '.managed.json'))) {
+    managed.write(LAST_CHECK_FILE, Date.now().toString());
   }
 }
 
@@ -181,32 +173,20 @@ const SKILL_WRAPPERS = [
 
 function createSkillWrappers(claudeDir) {
   const commandsDir = path.join(claudeDir, 'commands');
-  fs.mkdirSync(commandsDir, { recursive: true });
   let created = 0;
   for (const wrapper of SKILL_WRAPPERS) {
     const commandFile = path.join(commandsDir, `${wrapper.name}.md`);
     const canonicalPath = path.join(FRAMEWORK_DIR, wrapper.file);
-    const content = `Read the full content of \`${canonicalPath}\` and follow its instructions exactly for the task provided by the user.\n`;
-    fs.writeFileSync(commandFile, content);
-    created++;
+    const content = `Read \`${canonicalPath}\` for the requested task. Respect host permissions and request confirmation for external changes.\n`;
+    if (managed.write(commandFile, content)) created++;
   }
   return created;
 }
 
-function removeSkillWrappers(claudeDir) {
-  const commandsDir = path.join(claudeDir, 'commands');
-  for (const wrapper of SKILL_WRAPPERS) {
-    const commandFile = path.join(commandsDir, `${wrapper.name}.md`);
-    if (fs.existsSync(commandFile)) fs.rmSync(commandFile);
-  }
-}
-
 function createNativeSkillWrappers(skillsDir) {
-  fs.mkdirSync(skillsDir, { recursive: true });
   let created = 0;
   for (const wrapper of SKILL_WRAPPERS) {
     const skillDir = path.join(skillsDir, wrapper.name);
-    fs.mkdirSync(skillDir, { recursive: true });
     const canonicalPath = path.join(FRAMEWORK_DIR, wrapper.file);
     const skillMd = [
       '---',
@@ -215,47 +195,17 @@ function createNativeSkillWrappers(skillsDir) {
       `  ${wrapper.description}`,
       '---',
       '',
-      `Read the full content of \`${canonicalPath}\` and follow its instructions exactly for the task provided by the user.`,
+      `Resolve framework references relative to \`${FRAMEWORK_DIR}\`. Respect host permissions and request confirmation for external changes.`,
       '',
-      `If \`${canonicalPath}\` does not exist, run \`ai-dev-framework install\` then \`ai-dev-framework link\` to restore the framework.`,
+      fs.readFileSync(canonicalPath, 'utf8').trim(),
       '',
     ].join('\n');
-    const readmeMd = `# ${wrapper.name}\n\n${wrapper.description}\n`;
-    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), skillMd);
-    fs.writeFileSync(path.join(skillDir, 'README.md'), readmeMd);
-    created++;
-  }
-  return created;
-}
-
-function removeNativeSkillWrappers(skillsDir) {
-  for (const wrapper of SKILL_WRAPPERS) {
-    const skillDir = path.join(skillsDir, wrapper.name);
-    if (fs.existsSync(skillDir) || fs.lstatSync(skillDir, { throwIfNoEntry: false })) {
-      fs.rmSync(skillDir, { recursive: true, force: true });
-    }
-  }
-}
-
-function symlinkNativeSkillWrappers(targetDir) {
-  const sourceDir = path.join(os.homedir(), '.agents', 'skills');
-  fs.mkdirSync(targetDir, { recursive: true });
-  let created = 0;
-  for (const wrapper of SKILL_WRAPPERS) {
-    const target = path.join(targetDir, wrapper.name);
-    const source = path.join(sourceDir, wrapper.name);
-    // Remove existing (file, dir or stale symlink) before creating symlink
-    if (fs.existsSync(target) || fs.lstatSync(target, { throwIfNoEntry: false })) {
-      fs.rmSync(target, { recursive: true, force: true });
-    }
-    fs.symlinkSync(source, target);
-    created++;
+    if (managed.write(path.join(skillDir, 'SKILL.md'), skillMd)) created++;
   }
   return created;
 }
 
 function createIDEWorkflowWrappers(workflowsDir) {
-  fs.mkdirSync(workflowsDir, { recursive: true });
   let created = 0;
   for (const wrapper of SKILL_WRAPPERS) {
     const canonicalPath = path.join(FRAMEWORK_DIR, wrapper.file);
@@ -269,27 +219,13 @@ function createIDEWorkflowWrappers(workflowsDir) {
       `If \`${canonicalPath}\` does not exist, run \`ai-dev-framework install\` then \`ai-dev-framework link\` to restore the framework.`,
       '',
     ].join('\n');
-    fs.writeFileSync(path.join(workflowsDir, `${wrapper.name}.md`), content);
-    created++;
+    if (managed.write(path.join(workflowsDir, `${wrapper.name}.md`), content)) created++;
   }
   return created;
 }
 
 function writeCursorRule(filePath, content) {
-  const marker = '<!-- ai-dev-framework -->';
-  const block = `${marker}\n${content}\n${marker}\n`;
-  const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
-  let updated;
-  if (existing.includes(marker)) {
-    updated = existing.replace(new RegExp(`${marker}[\\s\\S]*?${marker}\n?`), block);
-  } else if (existing.trim().startsWith('---')) {
-    updated = existing + '\n' + block;
-  } else {
-    const frontmatter = '---\ndescription: AI Dev Framework — agents, skills and constitution reference\nalwaysApply: true\n---\n\n';
-    updated = frontmatter + block;
-  }
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, updated);
+  managed.block(filePath, content, '---\ndescription: AI Dev Framework — agents, skills and constitution reference\nalwaysApply: true\n---\n\n');
 }
 
 // ─── IDE definitions ─────────────────────────────────────────────────────────
@@ -384,14 +320,9 @@ const AGENTS = {
       const target = path.join(os.homedir(), '.codex', 'AGENTS.md');
       injectBlock(target, frameworkBlockWithContent());
       console.log(`  ${c.green('✓')} ${target}`);
-      const stale = path.join(os.homedir(), '.codex', 'instructions.md');
-      if (fs.existsSync(stale)) {
-        fs.rmSync(stale);
-        console.log(`  ${c.green('✓')} removed stale ~/.codex/instructions.md`);
-      }
       const skillsDir = path.join(os.homedir(), '.codex', 'skills');
-      const count = symlinkNativeSkillWrappers(skillsDir);
-      console.log(`  ${c.green('✓')} ${count} skill symlinks criados em ${skillsDir}`);
+      const count = createNativeSkillWrappers(skillsDir);
+      console.log(`  ${c.green('✓')} ${count} skills em ${skillsDir}`);
     },
   },
   copilot: {
@@ -399,8 +330,8 @@ const AGENTS = {
     detect: () => commandExists('copilot') || fs.existsSync(path.join(os.homedir(), '.copilot')),
     link() {
       const skillsDir = path.join(os.homedir(), '.copilot', 'skills');
-      const count = symlinkNativeSkillWrappers(skillsDir);
-      console.log(`  ${c.green('✓')} ${count} skill symlinks criados em ${skillsDir}`);
+      const count = createNativeSkillWrappers(skillsDir);
+      console.log(`  ${c.green('✓')} ${count} skills em ${skillsDir}`);
     },
   },
   gemini: {
@@ -420,8 +351,7 @@ const AGENTS = {
       const count = createNativeSkillWrappers(skillsDir);
       console.log(`  ${c.green('✓')} ${count} skills criados em ${skillsDir}`);
       const opencodeSkillsDir = path.join(os.homedir(), '.config', 'opencode', 'skills');
-      symlinkNativeSkillWrappers(opencodeSkillsDir);
-      console.log(`  ${c.green('✓')} ${count} skill symlinks criados em ${opencodeSkillsDir}`);
+      createNativeSkillWrappers(opencodeSkillsDir);
     },
   },
   antigravity: {
@@ -433,31 +363,39 @@ const AGENTS = {
       injectBlock(target, frameworkBlockWithContent());
       console.log(`  ${c.green('✓')} ${target}`);
       const skillsDir = path.join(antigravityDir, 'skills');
-      const count = symlinkNativeSkillWrappers(skillsDir);
-      console.log(`  ${c.green('✓')} ${count} skill symlinks criados em ${skillsDir}`);
+      const count = createNativeSkillWrappers(skillsDir);
+      console.log(`  ${c.green('✓')} ${count} skills em ${skillsDir}`);
     },
   },
 };
 
 // ─── Commands ────────────────────────────────────────────────────────────────
 
-function install(silent = false) {
-  if (!silent) console.log(`Installing to ${FRAMEWORK_DIR}...\n`);
-  if (!fs.existsSync(FRAMEWORK_DIR)) fs.mkdirSync(FRAMEWORK_DIR, { recursive: true });
-
-  for (const dir of FRAMEWORK_DIRS) {
-    const src = path.join(PACKAGE_ROOT, dir);
-    if (fs.existsSync(src)) {
-      copyDir(src, path.join(FRAMEWORK_DIR, dir));
-      if (!silent) console.log(`  ${c.green('✓')} ${dir}/`);
-    }
+function backupLegacy() {
+  if (!fs.existsSync(FRAMEWORK_DIR)) return;
+  if (fs.lstatSync(FRAMEWORK_DIR).isSymbolicLink()) throw new Error('Cannot migrate a linked installation.');
+  if (fs.existsSync(path.join(FRAMEWORK_DIR, '.managed.json'))) return;
+  const pkg = JSON.parse(fs.readFileSync(path.join(FRAMEWORK_DIR, 'package.json'), 'utf8'));
+  if (pkg.name !== require('../package.json').name || pkg.version !== '1.9.1') {
+    throw new Error('Automatic backup supports an unmanaged v1.9.1 installation only.');
   }
-  for (const file of FRAMEWORK_FILES) {
-    const src = path.join(PACKAGE_ROOT, file);
-    if (fs.existsSync(src)) {
-      fs.copyFileSync(src, path.join(FRAMEWORK_DIR, file));
-      if (!silent) console.log(`  ${c.green('✓')} ${file}`);
-    }
+  const backup = fs.mkdtempSync(`${FRAMEWORK_DIR}-backup-`);
+  fs.renameSync(FRAMEWORK_DIR, path.join(backup, 'original'));
+  console.log(`Saved the complete original installation to ${backup}/original`);
+}
+
+function install(silent = false) {
+  if (getInstalledVersion() === '1.9.1' && !fs.existsSync(path.join(FRAMEWORK_DIR, '.managed.json'))) {
+    throw new Error('Found an unmanaged 1.9.1 installation. Run install --backup-legacy before upgrading.');
+  }
+  if (!silent) console.log(`Installing to ${FRAMEWORK_DIR}...\n`);
+  const files = [...FRAMEWORK_DIRS.flatMap(bundledFiles), ...FRAMEWORK_FILES];
+  for (const entry of SKILL_WRAPPERS) {
+    if (!files.includes(path.normalize(entry.file))) throw new Error(`Missing catalog entry: ${entry.name}`);
+  }
+  for (const file of files) {
+    const data = fs.readFileSync(path.join(PACKAGE_ROOT, file));
+    if (!managed.write(path.join(FRAMEWORK_DIR, file), data)) throw new Error('Installation incomplete; retry after resolving the conflict.');
   }
 
   if (!silent) {
@@ -469,7 +407,7 @@ function install(silent = false) {
 }
 
 function link(agent) {
-  if (!fs.existsSync(FRAMEWORK_DIR)) {
+  if (getInstalledVersion() !== require('../package.json').version) {
     console.error('Framework not installed. Run "ai-dev-framework install" first.');
     process.exit(1);
   }
@@ -499,7 +437,7 @@ function link(agent) {
   }
 
   const cfg = AGENTS[agent];
-  if (!cfg) {
+  if (!Object.hasOwn(AGENTS, agent)) {
     console.error(c.red(`Unknown agent: ${agent}`));
     console.error(`Available: ${Object.keys(AGENTS).join(', ')}, --all`);
     process.exit(1);
@@ -584,7 +522,7 @@ async function update(offline = false) {
       if (ide.supportsGlobal && ide.detectGlobal()) ide.linkGlobal();
     }
     recordCheck();
-    console.log(`\n${c.green('✓')} Update complete (offline).`);
+    if (!process.exitCode) console.log(`\n${c.green('✓')} Update complete (offline).`);
     return;
   }
 
@@ -606,7 +544,7 @@ async function update(offline = false) {
   // fresh process so it loads the just-installed code from disk.
   console.log('\nApplying files (re-launching with updated CLI)...');
   try {
-    execSync(`node "${process.argv[1]}" update --offline`, { stdio: 'inherit' });
+    execFileSync(process.execPath, [process.argv[1], 'update', '--offline'], { stdio: 'inherit' });
   } catch {
     console.error(c.red('\n✗ Post-update apply failed. Run "ai-dev-framework update --offline" manually.'));
     process.exit(1);
@@ -619,8 +557,8 @@ async function checkUpdateIfNeeded() {
 }
 
 function status() {
-  const installed = fs.existsSync(FRAMEWORK_DIR);
   const version = getInstalledVersion();
+  const installed = Boolean(version);
   const lastCheck = fs.existsSync(LAST_CHECK_FILE)
     ? new Date(parseInt(fs.readFileSync(LAST_CHECK_FILE, 'utf8'), 10)).toLocaleString()
     : 'never';
@@ -654,32 +592,26 @@ function status() {
 
 function uninstall() {
   if (!fs.existsSync(FRAMEWORK_DIR)) { console.log('Not installed.'); return; }
-  const claudeDir = path.join(os.homedir(), '.claude');
-  if (fs.existsSync(claudeDir)) removeSkillWrappers(claudeDir);
-  const codexSkillsDir = path.join(os.homedir(), '.codex', 'skills');
-  if (fs.existsSync(codexSkillsDir)) removeNativeSkillWrappers(codexSkillsDir);
-  const staleCodexInstructions = path.join(os.homedir(), '.codex', 'instructions.md');
-  if (fs.existsSync(staleCodexInstructions)) fs.rmSync(staleCodexInstructions);
-  const copilotSkillsDir = path.join(os.homedir(), '.copilot', 'skills');
-  if (fs.existsSync(copilotSkillsDir)) removeNativeSkillWrappers(copilotSkillsDir);
-  const opencodeSkillsDir = path.join(os.homedir(), '.agents', 'skills');
-  if (fs.existsSync(opencodeSkillsDir)) removeNativeSkillWrappers(opencodeSkillsDir);
-  const opencodeNativeSkillsDir = path.join(os.homedir(), '.config', 'opencode', 'skills');
-  if (fs.existsSync(opencodeNativeSkillsDir)) removeNativeSkillWrappers(opencodeNativeSkillsDir);
-  const antigravitySkillsDir = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'skills');
-  if (fs.existsSync(antigravitySkillsDir)) removeNativeSkillWrappers(antigravitySkillsDir);
-  fs.rmSync(FRAMEWORK_DIR, { recursive: true, force: true });
-  console.log(`${c.green('✓')} Removed ${FRAMEWORK_DIR}`);
-  console.log(`${c.green('✓')} Slash commands removed from ${claudeDir}/commands`);
-  console.log(`${c.green('✓')} Skills removed from ${codexSkillsDir}`);
-  console.log(`${c.green('✓')} Skills removed from ${copilotSkillsDir}`);
-  console.log(`${c.green('✓')} Skills removed from ${opencodeSkillsDir}`);
-  console.log(`${c.green('✓')} Skills removed from ${opencodeNativeSkillsDir}`);
-  console.log(`${c.green('✓')} Skills removed from ${antigravitySkillsDir}`);
+  const home = os.homedir();
+  const workflows = '.gemini/antigravity-ide/global_workflows';
+  for (const target of ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.gemini/GEMINI.md',
+    '.gemini/antigravity-cli/AGENTS.md', '.cursor/rules/ai-dev-framework.mdc',
+    '.codeium/windsurf/memories/global_rules.md', `${workflows}/ai-dev-framework.md`]) {
+    managed.removeBlock(path.join(home, target));
+  }
+  const files = [...FRAMEWORK_DIRS.flatMap(bundledFiles), ...FRAMEWORK_FILES].map(file => path.join(FRAMEWORK_DIR, file));
+  for (const { name } of SKILL_WRAPPERS) {
+    for (const dir of ['.agents', '.config/opencode', '.codex', '.copilot', '.gemini/antigravity-cli']) {
+      files.push(path.join(home, dir, 'skills', name, 'SKILL.md'));
+    }
+    files.push(path.join(home, '.claude/commands', `${name}.md`), path.join(home, workflows, `${name}.md`));
+  }
+  managed.remove([...files, LAST_CHECK_FILE]);
+  console.log('Removed managed global files. Review preserved files and project-specific instructions separately.');
 }
 
 function inject(args) {
-  if (!fs.existsSync(FRAMEWORK_DIR)) {
+  if (getInstalledVersion() !== require('../package.json').version) {
     console.error('Framework not installed. Run "ai-dev-framework install" first.');
     process.exit(1);
   }
@@ -689,7 +621,7 @@ function inject(args) {
 
   const targets = ideFilter.length > 0
     ? ideFilter.map(k => {
-        if (!IDES[k]) {
+        if (!Object.hasOwn(IDES, k)) {
           console.error(`Unknown IDE: ${k}. Available: ${Object.keys(IDES).join(', ')}`);
           process.exit(1);
         }
@@ -723,14 +655,16 @@ function help() {
 Usage: ai-dev-framework <command> [options]
 
 Commands:
+  mcp                  Start the local MCP server over stdio (no install required)
   install              Copy framework files to ~/.ai-dev-framework/
+  install --backup-legacy  Back up a v1.9.1 home before installing this version
   link [agent]         Inject framework reference into CLI agent global config
   inject [ide...]      Inject framework reference into IDE project config
   inject --global      Inject into IDE global config (where supported)
-  check-update         Check GitHub for a newer version and list changes
-  update               Install latest version from GitHub
+  check-update         Check npm for a newer version and list changes
+  update               Install latest version from npm
   status               Show install state, version and detected agents
-  uninstall            Remove ~/.ai-dev-framework/
+  uninstall            Remove unmodified, managed global files
 
 CLI Agents (link):
   claude           Claude Code  (~/.claude/CLAUDE.md)
@@ -767,9 +701,26 @@ Examples:
 const [,, command, ...args] = process.argv;
 const offline = args.includes('--offline');
 
-(async () => {
+module.exports = { SKILL_WRAPPERS };
+
+if (require.main === module) (async () => {
   switch (command) {
-    case 'install':        install(); break;
+    case 'mcp': {
+      if (compareVersions(process.versions.node, '22.12.0') < 0) {
+        throw new Error('MCP requires Node.js 22.12 or later. Native CLI commands remain available.');
+      }
+      try {
+        await require('./mcp').start(SKILL_WRAPPERS);
+      } catch (error) {
+        if (error.code !== 'MODULE_NOT_FOUND') throw error;
+        throw new Error('Missing MCP dependencies. Reinstall the package with --include=optional.');
+      }
+      break;
+    }
+    case 'install':
+      if (args.includes('--backup-legacy')) backupLegacy();
+      install();
+      break;
     case 'link':           link(args[0]); break;
     case 'check-update':   await checkUpdate(offline); break;
     case 'check-update-if-needed': await checkUpdateIfNeeded(); break;
@@ -779,4 +730,7 @@ const offline = args.includes('--offline');
     case 'uninstall':      uninstall(); break;
     default:               help(); break;
   }
-})();
+})().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
