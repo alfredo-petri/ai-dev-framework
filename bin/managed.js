@@ -140,4 +140,23 @@ function remove(files) {
   if (stat(root)?.isDirectory() && !fs.readdirSync(root).length) fs.rmdirSync(root);
 }
 
-module.exports = { write, block, removeBlock, remove };
+function linkedTargets() {
+  const records = readManifest();
+  const anchors = {
+    claude: '.claude/CLAUDE.md',
+    codex: '.codex/AGENTS.md',
+    gemini: '.gemini/GEMINI.md',
+    antigravity: '.gemini/antigravity-cli/AGENTS.md',
+    cursor: '.cursor/rules/ai-dev-framework.mdc',
+    windsurf: '.codeium/windsurf/memories/global_rules.md',
+    antigravityide: '.gemini/antigravity-ide/global_workflows/ai-dev-framework.md',
+  };
+  const linked = Object.keys(anchors).filter(name => records.has(`block:${path.join(os.homedir(), anchors[name])}`));
+  for (const [name, dir] of [['copilot', '.copilot'], ['opencode', '.config/opencode']]) {
+    const prefix = path.join(os.homedir(), dir, 'skills') + path.sep;
+    if ([...records.keys()].some(file => file.startsWith(prefix))) linked.push(name);
+  }
+  return linked;
+}
+
+module.exports = { write, block, removeBlock, remove, linkedTargets };

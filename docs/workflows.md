@@ -1,12 +1,30 @@
 # Workflow contracts
 
-The catalog, dependency planner and handoff checker are separate from the transport. The stdio adapter exposes only metadata, packaged documents and deterministic checks. It holds no authorization tokens or workflow state. The CLI's write operations are not registered as MCP tools.
+This page describes the **default read-only server**. The catalog, dependency planner and handoff checker are separate from the transport. A plain `mcp` session exposes only metadata, packaged documents and deterministic checks. See [the optional runtime](runtime.md) for durable workflows, signed decisions, executable tools and maintenance.
 
 ## Client and discovery contract
 
 The [example client](../examples/client.js) and server use the official `@modelcontextprotocol/sdk` 1.32.3 over stdio (preferred wire revision `2025-11-25`). Use Node 22.12+ and include optional dependencies for MCP: the SDK's HTTP adapter raises the runtime floor even though this server opens no listener. Older runtimes can install the native CLI with `--omit=optional`. Restart the client after replacing the package. When version negotiation returns an unsupported version, the client must disconnect.
 
 `tools/list` advertises each input schema. `search_skills` matches all whitespace-separated English terms without ranking or automatic activation. `load_skill` accepts one exact name and returns Markdown plus matching support URIs. Use `resources/list` for the 23 bundled reference documents and `resources/read` for one exact URI, e.g. `adf://catalog/templates/report-template.md`. Tool guides such as `tools/run-command.md` are text. No tool executes them. Unknown resources are denied. An unavailable entry requires repair of the installed package, not access to the caller's workspace. The demo uses no external client credentials.
+
+## Inspect a skill in one request
+
+Call `get_skill_details` with a short name or exact public ID. A leading slash is optional. For example, these inputs select the same skill:
+
+```json
+{"name":"write-tests"}
+```
+
+```json
+{"name":"/ai-df-skill-write-tests"}
+```
+
+The result contains `name`, `shortName`, `description`, `family`, package `version`, package-relative `file`, original `markdown` and a `sections` index with heading levels and one-based line numbers. `resources` includes the URI, relative file and complete Markdown of each directly referenced support document. For `write-tests` this includes `tools/run-command.md`; reading it does not run a command.
+
+`references` lists catalog entries mentioned by this document; `referencedBy` lists entries that mention it. For example, `write-tests` mentions `build-risk-matrix` and is referenced by `test-engineer`. These are explicit references in the bundled text (inline identifiers and package paths outside fenced examples), not inferred prerequisites or a history of actual invocations. Related entries include metadata only, so circular links do not expand recursively. Look up a related ID separately to inspect its body.
+
+The same lookup works for agents and subagents. Use `search_skills` for discovery when a name is unknown or ambiguous. The tool does not accept file paths, arbitrary URIs or execution flags. For a smaller response use `load_skill`.
 
 ## Plan
 

@@ -1,0 +1,105 @@
+# Supervised local execution
+
+`mcp` stays read-only. `mcp --runtime POLICY` adds 13 tools to the same stdio endpoint. The operator selects one project, exact text files, trusted commands and a public approval key. A client can request a decision but cannot sign one through MCP. The runtime returns proposals, never merges or publishes them.
+
+## First check
+
+Use Node 22.13+ with optional dependencies, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts --include=optional` from this checkout. The CLI examples use `node bin/cli.js` from here. With the published package, use `npx -y @alfredo-petri/ai-dev-framework@1.12.0` instead.
+
+1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. For example, with OpenSSL 3:
+
+   ```sh
+   openssl genpkey -algorithm ED25519 -out reviewer.pem
+   openssl pkey -in reviewer.pem -pubout -out reviewer.pub
+   ```
+
+   Transfer only the public PEM to the runtime operator. Do not put the private key, tokens or passwords in the project, policy, tool inputs or agent environment.
+2. Create a disposable project containing `example.js` with `const answer = 42;`. Save the following JSON **outside** the project. Substitute canonical absolute paths and the full public PEM with escaped newlines. Use `node -p process.execPath` to locate Node.
+
+   ```json
+   {
+     "project": "/absolute/path/to/project",
+     "files": ["example.js"],
+     "approver": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n",
+     "parallel": 2,
+     "timeoutMs": 30000,
+     "checks": {
+       "syntax": {"executable": "/absolute/path/to/node", "args": ["--check", "example.js"]}
+     }
+   }
+   ```
+
+3. Configure the client's stdio command as `node` with arguments `["/absolute/path/to/bin/cli.js","mcp","--runtime","/absolute/path/to/policy.json"]`. No model credentials are needed for a command check. `inspect_files` with `{}` lists permitted files. `{"files":["example.js"]}` reads them. `search_codebase` accepts `{"query":"answer"}` and returns up to 100 literal matches with line numbers. Only existing non-hidden UTF-8 regular files are eligible: at most 100 files, 64 KiB each and 512 KiB combined. Links are refused.
+4. Call `create_workflow`:
+
+   ```json
+   {
+     "revision":"example-v1","change":"fix","publicContract":false,
+     "tasks":[{"id":"syntax","owner":"reviewer","check":"syntax","files":[],"acceptance":"Script parses"}]
+   }
+   ```
+
+   Save the returned `id`. Call `request_approval` with `{"id":"<workflow UUID>","task":"syntax"}`. Save the returned `approvalId`. A duplicate pending request reuses the same ID.
+5. Export the exact decision bytes. Inspect the project, task, command, scope, source fingerprint, predecessors and any previous attempt. Verify the actual source before signing. Use the **approval** ID here.
+
+   ```sh
+   node bin/cli.js review "$POLICY" "$APPROVAL_ID" approve > decision.json
+   ```
+
+   On the reviewer's machine, sign the reviewed file without changing formatting or line endings:
+
+   ```sh
+   openssl pkeyutl -sign -rawin -inkey reviewer.pem -in decision.json -out decision.sig
+   ```
+
+   Return the signature only. Import it on the runtime host:
+
+   ```sh
+   node bin/cli.js review "$POLICY" "$APPROVAL_ID" approve decision.sig
+   ```
+
+   For refusal or revocation use `reject` or `revoke` for both export and import and sign the new bytes. Revocation stops further use; it cannot undo effects already performed. Each execution consumes one grant.
+6. Call `run_command` with the same `{id,task}`. Inspect `get_workflow_status` and `validate_handoff` with `{"id":"<workflow UUID>"}`. A zero exit is evidence only for that configured check. A passing final check returns `ready-for-human-review` and `changes`, never permission to integrate. `review_handoff` remains a separate, stateless consistency check. `emit_structured_output` requires nonempty `objective`, `context`, `decisions`, `artifacts`, `risks` and `nextSteps` strings and always labels the report unverified.
+
+## Delegation and recovery
+
+Add an optional policy field `opencode` with `executable` (absolute path to a trusted OpenCode V2 executable), `model` (`provider/model`) and, if needed, `credentialEnv` (the name of one provider environment variable ending in `_API_KEY`). The model sees the assignment, selected role guidance and **all policy files** with ancestor proposals applied. Use small, non-sensitive scopes. The operator is responsible for provider access, cost and machine-wide configuration. The adapter uses `opencode --standalone run --model …` with a disposable home, tool denials and a JSON request on stdin. It expects one JSON object on stdout with a six-field `report` and `edits` containing `{file,text}` replacements. Invalid output fails closed.
+
+For example, extend the [CSV plan](workflows.md#plan) with `check` on every task (operator-defined check names), `agent:true` on `select` and `encode`, and optionally `role:"ai-df-subagent-refactor-engineer"` or another exact bundled subagent ID. Declare only the existing files that task may replace. Use a final **command** task `verify` depending on both to compare the combined output against the expected CSV. All branches must converge into one final check.
+
+```mermaid
+flowchart LR
+  Plan --> A[Signed selection]
+  Plan --> B[Signed encoding]
+  A --> C[Verified proposal]
+  B --> D[Verified proposal]
+  C --> E[Signed combined check]
+  D --> E
+  E --> F[Human review]
+```
+
+Request and sign each eligible action. `dispatch_subagent` takes `{id,task}` for one assignment. `resume_workflow` takes `{id}` and consumes already approved work with `parallel` slots (1 by default, maximum 8). Each verifier runs in a fresh detached Git worktree seeded only with the approved snapshot and validated replacements. The adapter cannot select commands or supply arbitrary paths. As in the [R14 study](research/adf-3/benchmark.md), role guidance is distinct from process supervision. A running process or a model's success claim is never a passing test.
+
+After a failed encoding, request a fresh decision for that task. The passed selection remains valid. If the combined check exposes a bad proposal, revoke the affected grant, redo that assignment and request a new combined check. Changing approved source bytes makes the plan stale. A different policy or runtime version requires a new workflow. `cancel_workflow` takes `{id}` and is terminal. Disconnecting aborts live work; after an abrupt exit the next connection marks attempts whose coordinator is gone as interrupted. Inspect possible partial effects before approving another attempt. Never infer exactly-once external effects from a process exit.
+
+## Framework updates
+
+`search_update` with `{}` contacts the official npm registry only on request. To enable installation, add `updates` to the operator policy:
+
+```json
+{"updates":{"prefix":"/absolute/existing/user-owned/prefix","npm":"/absolute/path/to/npm"}}
+```
+
+Use the intended npm prefix (`npm prefix -g` for an existing global installation). Compare `running`, `global` (package in that prefix), `managed` (native catalog), `latest`, `integrations` and `releaseNotes`. If an upgrade or repair is needed:
+
+1. Call `request_approval` with `{"update":"X.Y.Z"}` using the exact stable candidate. Review and sign as above. The package name, prefix, integrations, installed versions and tarball integrity are part of the request.
+2. Call `update_framework` with `{"approvalId":"<approval UUID>"}`. The runtime rechecks npm and local state, verifies the archive against the approved SHA-512 integrity, installs it with optional dependencies and lifecycle scripts disabled, then checks the installed MCP module. npm resolves transitive dependencies. A native installation is refreshed by the **new** CLI using `update --offline --linked-only`. MCP-only users do not receive a new native installation.
+3. Inspect the result. A successful install does not replace an already running process or rewrite an `npx` pin. Select the returned CLI or adjust the pin and reconnect. Verify the new `running` version. An interrupted update can be partially applied. If `repair` is true, preserve and resolve conflicting files, then request a fresh approval. Unmanaged 1.9.1 installations require [migration](migration.md). Project-specific injected instructions remain under project control.
+
+## State and trust boundary
+
+SQLite state lives in `~/.adf-runtime/<project digest>/state.sqlite`. It includes plans, signatures, attempts, reports and accepted file replacements; protect it as project data. `review POLICY metrics` prints aggregated daily counts and cumulative milliseconds by operation, outcome and package version. The runtime retains 30 days of these local metrics during use and sends none externally. Workflow records remain until the operator removes that project's state while disconnected. After a host crash, reconcile any residual `attempt-*` directory or `~/.adf-runtime/install.lock` with running processes before removing it.
+
+Trust the OS account, policy, executables, configuration, npm installation and state directory. Keep them outside agent write access. The runtime controls its own actions, not other tools on the host. A Git worktree separates files, **not** OS permissions. Only configure trusted verifiers that safely handle untrusted data; use independently sandboxed executables for builds or arbitrary code. No shell strings are accepted from MCP. Commands have a timeout and a 256 KiB combined output limit. The framework has no general rollback mechanism for host effects.
+
+`node --test test/runtime.test.js` runs a real stdio client, SQLite, independent test signatures, Git and local npm installations in disposable homes. A protocol fixture replaces the model and a local archive replaces the registry. This tests the adapter contract, not a live model's behavior or availability.

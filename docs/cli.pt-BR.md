@@ -59,6 +59,8 @@ Suporte ao Antigravity CLI e Antigravity IDE baseado no PR #2 de @ildopetrijunio
 
 ```bash
 ai-dev-framework mcp                  # servidor MCP local por stdio, sem instalação global de skills
+ai-dev-framework mcp --runtime FILE   # execução opcional com política local
+ai-dev-framework review FILE ID       # exporta a solicitação para assinatura independente
 ai-dev-framework install              # instala framework em ~/.ai-dev-framework/
 ai-dev-framework install --backup-legacy # preserva a instalação 1.9.1 antes de migrar
 ai-dev-framework link --all           # linka a todos os CLI agents detectados
@@ -468,7 +470,7 @@ Verifica atualizações disponíveis do framework (uma vez por sessão).
 /ai-df-skill-search-update
 ```
 
-Executa `ai-dev-framework check-update-if-needed`. Se houver nova versão, exibe release notes e pergunta se deseja atualizar.
+Usa `search_update` no MCP com execução habilitada ou `ai-dev-framework check-update-if-needed` na CLI. Se houver nova versão, apresenta as notas e pergunta se deseja atualizar.
 
 ---
 
@@ -480,7 +482,7 @@ Atualiza o framework para a versão mais recente após aprovação.
 /ai-df-skill-update
 ```
 
-Requer confirmação explícita. Executa `ai-dev-framework update`, reinstala arquivos e recria slash commands.
+No [modo de execução](runtime.md), requer uma decisão assinada para `update_framework`. A CLI nativa oferece `ai-dev-framework update` e a reaplicação de vínculos existentes com `update --offline --linked-only`.
 
 ---
 

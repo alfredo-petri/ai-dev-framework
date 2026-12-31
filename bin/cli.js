@@ -467,10 +467,7 @@ async function checkUpdate(offline = false) {
 
   process.stdout.write(`Checking for updates (installed: v${installed})... `);
 
-  // npm registry is the source of truth: it's what "update" actually installs.
-  // GitHub releases/latest is NOT used — the publish workflow only pushes git
-  // tags, it never creates Release objects, so that endpoint stays pinned to
-  // whatever release was last created by hand (indefinitely stale otherwise).
+  // Check the same registry channel used for installation.
   const pkg = await fetchJSON('https://registry.npmjs.org/@alfredo-petri%2fai-dev-framework/latest');
   recordCheck();
 
@@ -505,21 +502,22 @@ async function checkUpdate(offline = false) {
   return { upToDate: false, installed, latest };
 }
 
-async function update(offline = false) {
+async function update(offline = false, linkedOnly = false) {
   if (!fs.existsSync(FRAMEWORK_DIR)) {
     console.error(c.red('Framework not installed. Run "ai-dev-framework install" first.'));
     process.exit(1);
   }
 
   if (offline) {
+    const targets = linkedOnly ? managed.linkedTargets() : null;
     console.log('Offline mode — applying local package files...\n');
     install(true);
     console.log('\nRe-linking agents...');
-    for (const [, cfg] of Object.entries(AGENTS)) {
-      if (cfg.detect()) cfg.link();
+    for (const [name, cfg] of Object.entries(AGENTS)) {
+      if (targets ? targets.includes(name) : cfg.detect()) cfg.link();
     }
-    for (const [, ide] of Object.entries(IDES)) {
-      if (ide.supportsGlobal && ide.detectGlobal()) ide.linkGlobal();
+    for (const [name, ide] of Object.entries(IDES)) {
+      if (ide.supportsGlobal && (targets ? targets.includes(name) : ide.detectGlobal())) ide.linkGlobal();
     }
     recordCheck();
     if (!process.exitCode) console.log(`\n${c.green('✓')} Update complete (offline).`);
@@ -656,6 +654,8 @@ Usage: ai-dev-framework <command> [options]
 
 Commands:
   mcp                  Start the local MCP server over stdio (no install required)
+  mcp --runtime FILE   Enable local workflow tools with an operator policy
+  review FILE ID       Inspect a pending action; see docs/runtime.md for decisions
   install              Copy framework files to ~/.ai-dev-framework/
   install --backup-legacy  Back up a v1.9.1 home before installing this version
   link [agent]         Inject framework reference into CLI agent global config
@@ -705,12 +705,17 @@ module.exports = { SKILL_WRAPPERS };
 
 if (require.main === module) (async () => {
   switch (command) {
+    case 'review':
     case 'mcp': {
       if (compareVersions(process.versions.node, '22.12.0') < 0) {
         throw new Error('MCP requires Node.js 22.12 or later. Native CLI commands remain available.');
       }
       try {
-        await require('./mcp').start(SKILL_WRAPPERS);
+        if (command === 'review') return require('./runtime/store').review(...args);
+        if (args.length && (args.length !== 2 || args[0] !== '--runtime' || !args[1])) {
+          throw new Error('Usage: mcp [--runtime FILE]');
+        }
+        await require('./mcp').start(SKILL_WRAPPERS, args[1]);
       } catch (error) {
         if (error.code !== 'MODULE_NOT_FOUND') throw error;
         throw new Error('Missing MCP dependencies. Reinstall the package with --include=optional.');
@@ -724,7 +729,7 @@ if (require.main === module) (async () => {
     case 'link':           link(args[0]); break;
     case 'check-update':   await checkUpdate(offline); break;
     case 'check-update-if-needed': await checkUpdateIfNeeded(); break;
-    case 'update':         await update(offline); break;
+    case 'update':         await update(offline, args.includes('--linked-only')); break;
     case 'status':         status(); break;
     case 'inject':         inject(args); break;
     case 'uninstall':      uninstall(); break;

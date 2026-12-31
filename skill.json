@@ -2,7 +2,7 @@
   "name": "ai-dev-framework",
   "displayName": "AI Dev Framework",
   "description": "Portable AI development framework with constitution, agents, sub-agents, skills and tools. Covers spec→plan→tasks→implementation workflow for AI-assisted engineering.",
-  "version": "1.10.0",
+  "version": "1.12.0",
   "author": "alfredo-petri",
   "license": "MIT",
   "repository": "https://github.com/alfredo-petri/ai-dev-framework",

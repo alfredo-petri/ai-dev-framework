@@ -3,6 +3,7 @@ const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio
 const { z } = require('zod');
 const { version } = require('../package.json');
 const { planChange, planInput, reviewHandoff, reviewInput } = require('./workflow');
+const { createDetailsLookup } = require('./skill-details');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -30,7 +31,7 @@ function loadEntry(entry, root = path.resolve(__dirname, '..')) {
   }
 }
 
-async function start(entries) {
+async function start(entries, policy) {
   const server = new McpServer({ name: 'ai-dev-framework', version });
   const catalog = new Map(entries.map(e => [e.name, e]));
   if (catalog.size !== entries.length) throw new Error('Duplicate catalog ID');
@@ -40,13 +41,13 @@ async function start(entries) {
       contents: [{ uri, mimeType: 'text/markdown', text: loadEntry({ name: file, file }) }],
     }));
   }
-  function tool(name, description, inputSchema, handle) {
+  function tool(name, description, inputSchema, handle, { writes = false, external = false } = {}) {
     server.registerTool(name, {
       description, inputSchema,
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, (args, context) => {
+      annotations: { readOnlyHint: !writes, destructiveHint: writes, idempotentHint: !writes, openWorldHint: external },
+    }, async (args, context) => {
       if (context.signal.aborted) throw new Error('Request cancelled');
-      const result = handle(args);
+      const result = await handle(args, context.signal);
       return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
     });
   }
@@ -66,10 +67,17 @@ async function start(entries) {
       const resources = support.filter(file => markdown.includes(file)).map(uriFor);
       return { name, markdown, resources };
     });
+  tool('get_skill_details', 'Get full instructions, metadata, sections, related entries and support text by exact ID or short name (e.g. write-tests). Read only.',
+    z.strictObject({ name: z.string().trim().max(65).regex(/^\/?[a-z][a-z0-9-]*$/) }),
+    createDetailsLookup(entries, support, loadEntry, uriFor));
   tool('plan_change', 'Check a proposed dependency graph and file scopes. Returns ordered waves, not execution.',
     planInput, planChange);
   tool('review_handoff', 'Check supplied decision and evidence against a plan revision. Does not authenticate or approve.',
     reviewInput, reviewHandoff);
+  if (policy) {
+    const roles = entries.filter(e => e.file.startsWith('sub-agents/')).map(e => [e.name, loadEntry(e)]);
+    require('./runtime').register(tool, policy, new Map(roles));
+  }
   await server.connect(new StdioServerTransport());
 }
 
