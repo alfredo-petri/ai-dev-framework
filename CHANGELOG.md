@@ -2,9 +2,14 @@
 
 ## v1.12.0
 
+- Add `get_skill_details`, a read-only MCP tool that returns a catalog entry's metadata, complete instructions, section index, direct and reverse references and bundled support documents in one call.
 - Add an opt-in local MCP runtime with scoped inspection, literal search, structured reports, SQLite workflows and independently signed decisions.
 - Verify command results in disposable Git worktrees. Dispatch bounded OpenCode assignments, preserve successful siblings and check combined output before human integration.
-- Connect `search-update` and `update` to version discovery and approved, exact-version installation with native adapter refresh. See [runtime setup](docs/runtime.md).
+- Connect `search-update` and `update` to version discovery and approved, exact-version installation with native adapter refresh. See [runtime setup](https://github.com/alfredo-petri/ai-dev-framework/blob/v1.12.0/docs/runtime.md).
+- Keep the 27 command IDs and the `search_skills`, `load_skill`, `plan_change` and `review_handoff` contracts. Plain `mcp` remains read-only.
+- The OpenCode adapter is tested against a protocol fixture, not yet against a live model. v1.11.0 was not published; its changes ship here.
+
+Start the read-only server with `npx -y @alfredo-petri/ai-dev-framework@1.12.0 mcp`.
 
 ## v1.10.0
 

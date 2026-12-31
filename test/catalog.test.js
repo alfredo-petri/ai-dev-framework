@@ -41,6 +41,43 @@ test('selection fixtures distinguish exact hits, ambiguous queries and unrelated
     await assert.rejects(client.readResource({ uri: 'file:///private/not-in-catalog' }));
   }));
 
+test('one details call returns the original skill, linked support text and both directions of catalog references', () =>
+  withClient(async (call, client) => {
+    const result = await call('get_skill_details', { name: 'build-risk-matrix' });
+    assert.equal(result.name, 'ai-df-skill-build-risk-matrix');
+    assert.equal(result.family, 'skills');
+    assert.equal(result.version, require('../package.json').version);
+    assert.equal(result.markdown, (await call('load_skill', { name: result.name })).markdown);
+    assert.deepEqual(await call('get_skill_details', { name: `/${result.name}` }), result);
+    assert(result.sections.some(s => s.title === 'Quando usar' && s.level === 2));
+    assert(result.references.some(e => e.name === 'ai-df-skill-read-project-context'));
+    assert(result.referencedBy.some(e => e.name === 'ai-df-subagent-test-engineer'));
+    assert(result.referencedBy.some(e => e.name === 'ai-df-skill-write-tests'));
+    const uri = 'adf://catalog/templates/report-template.md';
+    const { contents } = await client.readResource({ uri });
+    assert.equal(result.resources.find(r => r.uri === uri).markdown, contents[0].text);
+    const issue = await call('get_skill_details', { name: 'open-github-issue' });
+    assert(!issue.sections.some(s => s.title === 'Objetivo'), 'ignore sample issue headings inside code fences');
+    const update = await call('get_skill_details', { name: 'update' });
+    assert.deepEqual(update.references.map(e => e.name), ['ai-df-skill-search-update']);
+    assert.deepEqual(update.resources.map(r => r.file), ['tools/run-command.md']);
+  }));
+
+test('details resolve the complete catalog by public ID and short name, never arbitrary paths', () =>
+  withClient(async call => {
+    for (const item of (await call('search_skills', {})).matches) {
+      const details = await call('get_skill_details', { name: item.name });
+      assert.equal(details.description, item.description);
+      assert.equal((await call('get_skill_details', { name: details.shortName })).name, item.name);
+      assert(!details.references.some(r => r.name === item.name));
+    }
+    for (const name of ['', '../package.json', 'skills/write-tests.md', 'file:///etc/passwd', 'adf://catalog/agents.md']) {
+      await assert.rejects(call('get_skill_details', { name }));
+    }
+    await assert.rejects(call('get_skill_details', { name: 'not-a-skill' }), /search_skills/);
+    await assert.rejects(call('get_skill_details', { name: 'update', execute: true }));
+  }));
+
 test('missing documents and symlinks fail closed and can be repaired', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'adf-catalog-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

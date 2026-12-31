@@ -3,6 +3,7 @@ const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio
 const { z } = require('zod');
 const { version } = require('../package.json');
 const { planChange, planInput, reviewHandoff, reviewInput } = require('./workflow');
+const { createDetailsLookup } = require('./skill-details');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -66,6 +67,9 @@ async function start(entries, policy) {
       const resources = support.filter(file => markdown.includes(file)).map(uriFor);
       return { name, markdown, resources };
     });
+  tool('get_skill_details', 'Get full instructions, metadata, sections, related entries and support text by exact ID or short name (e.g. write-tests). Read only.',
+    z.strictObject({ name: z.string().trim().max(65).regex(/^\/?[a-z][a-z0-9-]*$/) }),
+    createDetailsLookup(entries, support, loadEntry, uriFor));
   tool('plan_change', 'Check a proposed dependency graph and file scopes. Returns ordered waves, not execution.',
     planInput, planChange);
   tool('review_handoff', 'Check supplied decision and evidence against a plan revision. Does not authenticate or approve.',
