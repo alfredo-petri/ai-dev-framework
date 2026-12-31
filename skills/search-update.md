@@ -4,7 +4,7 @@
 
 ## Quando usar
 
-Executar **uma vez por sessão**, na primeira vez que o usuário utilizar qualquer recurso do framework (agent, sub-agent, skill ou tool). Não executar novamente na mesma sessão.
+Usar quando o usuário solicitar a verificação ou tiver habilitado consultas de atualização na CLI. Consultar o registro no máximo uma vez por sessão. Em uma sessão MCP somente leitura ou sem acesso à rede, informar como verificar manualmente, sem executar comandos.
 
 ## Procedimento
 

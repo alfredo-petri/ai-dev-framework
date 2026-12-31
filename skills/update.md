@@ -14,7 +14,7 @@ Se invocada diretamente (sem passar por `search-update`), apresentar primeiro:
 
 ```
 Versão instalada: v<X.Y.Z>
-Esta ação irá sobrescrever os arquivos em ~/.ai-dev-framework/ com a versão mais recente.
+Esta ação atualizará o pacote global via npm e reaplicará as integrações detectadas. Personalizações podem exigir resolução manual.
 Confirma a atualização? (s/n)
 ```
 
@@ -31,8 +31,8 @@ ai-dev-framework update
 ```
 
 Este comando:
-1. Baixa a versão mais recente do GitHub
-2. Sobrescreve os arquivos em `~/.ai-dev-framework/`
+1. Baixa a versão mais recente do npm
+2. Atualiza arquivos gerenciados em `~/.ai-dev-framework/`. Em caso de conflito, preservar o arquivo, revisar o backup e repetir `update --offline` após resolver a divergência
 3. Re-injeta referência em todos os agents CLI detectados
 
 ### 2. Aguardar conclusão

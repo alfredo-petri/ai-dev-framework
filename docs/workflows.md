@@ -1,0 +1,67 @@
+# Workflow contracts
+
+The catalog, dependency planner and handoff checker are separate from the transport. The stdio adapter exposes only metadata, packaged documents and deterministic checks. It holds no authorization tokens or workflow state. The CLI's write operations are not registered as MCP tools.
+
+## Client and discovery contract
+
+The [example client](../examples/client.js) and server use the official `@modelcontextprotocol/sdk` 1.32.3 over stdio (preferred wire revision `2025-11-25`). Use Node 22.12+ and include optional dependencies for MCP: the SDK's HTTP adapter raises the runtime floor even though this server opens no listener. Older runtimes can install the native CLI with `--omit=optional`. Restart the client after replacing the package. When version negotiation returns an unsupported version, the client must disconnect.
+
+`tools/list` advertises each input schema. `search_skills` matches all whitespace-separated English terms without ranking or automatic activation. `load_skill` accepts one exact name and returns Markdown plus matching support URIs. Use `resources/list` for the 23 bundled reference documents and `resources/read` for one exact URI, e.g. `adf://catalog/templates/report-template.md`. Tool guides such as `tools/run-command.md` are text. No tool executes them. Unknown resources are denied. An unavailable entry requires repair of the installed package, not access to the caller's workspace. The demo uses no external client credentials.
+
+## Plan
+
+Call `plan_change` with a revision label, `feature`, `fix`, `improvement` or `component`, a `publicContract` boolean and 1–32 tasks. Each task declares a unique ID, one accountable owner, an acceptance condition, a list of relative file names it will write and optional prerequisite IDs. IDs use lowercase ASCII letters, digits and hyphens, starting with a letter (maximum 64 characters).
+
+```json
+{
+  "revision": "csv-v2",
+  "change": "feature",
+  "publicContract": true,
+  "tasks": [
+    {"id":"select","owner":"analyst","files":["select.js"],"acceptance":"Filter and order rows"},
+    {"id":"encode","owner":"developer","files":["csv.js"],"acceptance":"Escape embedded quotes"},
+    {"id":"verify","owner":"reviewer","files":[],"after":["select","encode"],"acceptance":"Compare exact CSV"}
+  ]
+}
+```
+
+Expected waves: `[[ "select", "encode" ], [ "verify" ]]`. Unordered writers to the same declared file, cycles and missing prerequisites are rejected. File names are compared case-insensitively; no filesystem lookup is made. This cannot identify aliases or undeclared writes. The host must isolate workspaces, enforce permissions, decide parallelism and gather evidence. If there is only one worker, run each wave sequentially.
+
+## Review
+
+For `review_handoff`, send the complete plan plus these fields:
+
+```json
+{
+  "decision":"approved",
+  "decisionRevision":"csv-v2",
+  "reports":[
+    {"id":"select","owner":"analyst","revision":"csv-v2","outcome":"passed","evidence":"Filter fixture passed"},
+    {"id":"encode","owner":"developer","revision":"csv-v2","outcome":"passed","evidence":"Serializer test passed"},
+    {"id":"verify","owner":"reviewer","revision":"csv-v2","outcome":"failed","evidence":"Quoted comma split the column"}
+  ]
+}
+```
+
+The result identifies `verify` as failed. Return the defect to the encoder owner, rerun the combined check and replace the failed report. Use a fresh revision and approval when the plan changes. A missing, pending, rejected, stale or revoked decision cannot produce readiness. Cancelled work cannot satisfy a dependent. Duplicate and unknown reports are errors. Calls are stateless: retries with identical inputs return identical results. Disconnecting does not persist a queue or launch a background task.
+
+**Trust boundary:** the decision, revision, owner and evidence are caller assertions. A client can misrepresent them. The server tests internal consistency, not identity, evidence authenticity or the actual repository. Bind decisions to immutable revisions and check live authorization in the system that performs a write. Never use the readiness result alone as permission to merge or publish.
+
+## Distribution recommendation for review
+
+| Option | Benefit | Trade-off |
+|---|---|---|
+| Existing npm package with local stdio | Same executable for CLI and MCP, direct version pinning, no hosted service | Local Node runtime and per-client configuration |
+| Registry listing | Discoverable install instructions for clients that use that registry | Listing alone does not run a server or solve authentication |
+| Hosted MCP service | Shared upgrades, clients need no local runtime | Requires tenant isolation, authentication, retention policy, monitoring and ongoing operations |
+
+Start with a pinned local package once released. Let users select an adapter without requiring global installation. Defer a registry listing until installation metadata and recovery are verified; revisit hosting only when shared execution justifies the operational cost. No channel change or release is implied by this recommendation.
+
+### Delivery checks · 2026-12-31
+
+- **Local:** use the [npm lockfile](https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json) for checkout builds; consumers should pin the package and retain their own lockfile. Initial installation requires a registry or a complete local cache. The installed stdio server runs offline as the local user. Only the release workflow needs a publishing credential. The maintainer pays for CI and maintenance; users provide compute. Restore the last verified package and client configuration to roll back.
+- **Discovery:** the [MCP Registry](https://modelcontextprotocol.io/registry/about) describes packages or endpoints. Maintain ownership verification and version metadata separately; a stale listing must not override a client pin. Check the package before publishing a listing, then verify discovery from a clean client.
+- **Remote:** [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) would require a compatible client, network access, server operations and an [authorization design](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization). Plans and evidence would leave the device. Roll back the deployed service and its schema together. No hosted endpoint is offered.
+- **Clients:** the SDK example exercises all four tools and resource reads. [VS Code](https://code.visualstudio.com/docs/copilot/customization/mcp-servers) uses `servers` in `mcp.json`; [Claude Code](https://code.claude.com/docs/en/mcp) supports local stdio. These are documented setup options, not live certification. Native CLI adapters are tested for generated files only.
+
+Before release, verify `npm ci --include=optional --ignore-scripts`, `npm test`, tarball installation, demo, denied reads and [rollback](migration.md). A channel and version decision by the maintainer is still required.

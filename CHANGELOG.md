@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.10.0
+
+- Add `ai-dev-framework mcp` for local discovery, on-demand guidance, dependency planning and evidence checks over stdio.
+- Keep all 27 command IDs and generate native skill documents from the package catalog.
+- Protect personalized files during CLI installation, linking and removal. Add isolated CLI and MCP integration tests.
+- Load packaged reference material via MCP resources. Use Node 22.12+ for MCP; native CLI commands retain Node 18 support.
+- Gate publication on the exact release subject and verify the source revision before creating missing tags and GitHub Releases.
+
 ## v1.9.1
 
 ### CLI

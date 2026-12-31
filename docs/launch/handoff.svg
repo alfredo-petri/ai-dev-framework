@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
+  <title id="title">AI Dev Framework · CSV handoff</title>
+  <desc id="desc">Selection and encoding feed a check. Broken quoting blocks review. Corrected output goes to a human.</desc>
+  <rect width="1200" height="1200" fill="#10293e"/>
+  <g font-family="Arial, sans-serif" fill="#edf7ff">
+    <path d="M85 133 121 72 157 133H141L121 99 101 133Z" fill="#51d6bf"/>
+    <text x="186" y="122" font-size="44" font-weight="bold">AI Dev Framework</text>
+    <text x="1112" y="118" text-anchor="end" font-size="31" fill="#9dbbd3">LOCAL MCP</text>
+    <text x="84" y="292" font-size="88" font-weight="bold">Can this CSV pass</text>
+    <text x="84" y="392" font-size="88" font-weight="bold">a handoff check?</text>
+    <g stroke="#51d6bf" fill="none" stroke-width="5">
+      <path d="M320 594V643L600 710 880 643V594M600 710V770"/>
+      <circle cx="600" cy="710" r="13" fill="#51d6bf"/>
+    </g>
+    <g fill="#1c4059">
+      <rect x="86" y="480" width="468" height="114" rx="20"/>
+      <rect x="646" y="480" width="468" height="114" rx="20"/>
+    </g>
+    <g text-anchor="middle" font-size="43" font-weight="bold">
+      <text x="320" y="551">Filter ready rows</text>
+      <text x="880" y="551">Escape quotes</text>
+    </g>
+    <rect x="86" y="770" width="1028" height="324" rx="24" fill="#091d2d"/>
+    <g font-family="monospace" font-size="37">
+      <text x="134" y="846" fill="#ffba99">BLOCKED</text>
+      <text x="134" y="903">20,Gift, "blue",12.50</text>
+      <text x="134" y="988" fill="#51d6bf">READY FOR HUMAN REVIEW</text>
+      <text x="134" y="1045">20,"Gift, ""blue""",12.50</text>
+    </g>
+  </g>
+</svg>
