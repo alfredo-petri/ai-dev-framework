@@ -4,7 +4,7 @@
 
 Find the right engineering skill for a change, divide work across clear file boundaries, and check the evidence before a human integrates it.
 
-The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 documents and four read-only tools. It does not launch workers, modify your repository, contact a model provider or approve changes. Your client controls execution.
+The local [Model Context Protocol](https://modelcontextprotocol.io/) server in this checkout exposes 27 catalog entries and five read-only tools. It does not launch workers, modify your repository, contact a model provider or approve changes. Your client controls execution.
 
 ## Try a change that fails review
 
@@ -36,8 +36,11 @@ The first run downloads the package. No `install` or `link` command is required 
 
 - **`search_skills`** — Send `{"query":"risk matrix"}` or `{}` to discover matching names, families and descriptions.
 - **`load_skill`** — Request `{"name":"ai-df-skill-build-risk-matrix"}` to read one document by ID.
+- **`get_skill_details`** (1.11.0+) — Send `{"name":"build-risk-matrix"}` to receive the complete skill, metadata, section index, related catalog entries and the full report template together.
 - **`plan_change`** — Send the change type, revision, contract flag and tasks to get ordered waves, roles and review checkpoints.
 - **`review_handoff`** — Supply a plan, decision, revision and reports to identify missing work, blockers or readiness for review.
+
+The 1.10.0 example above supports the four original tools. To try `get_skill_details` from this checkout after `npm ci`, use `"command": "node"` and `"args": ["/absolute/path/to/ai-dev-framework/bin/cli.js", "mcp"]` in your client.
 
 See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. `load_skill` also returns links to referenced support documents. Read them on demand with `resources/read`. Skill bodies preserve their original language. Metadata and tool descriptions are in English.
 

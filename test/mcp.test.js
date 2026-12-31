@@ -22,7 +22,8 @@ test('an incompatible client receives a supported counterproposal and disconnect
 test('real stdio client discovers only read-only tools and loads every packaged entry', () =>
   withClient(async (call, client) => {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 4);
+    assert.deepEqual(tools.map(t => t.name).sort(),
+      ['get_skill_details', 'load_skill', 'plan_change', 'review_handoff', 'search_skills']);
     assert(tools.every(t => t.annotations.readOnlyHint));
     const { matches } = await call('search_skills', {});
     assert.equal(matches.length, 27);

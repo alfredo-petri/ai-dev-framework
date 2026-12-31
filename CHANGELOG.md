@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.11.0
+
+- Add `get_skill_details`, a read-only MCP tool that returns a catalog entry's metadata, complete instructions, section index, direct references, reverse references and bundled support documents in one call.
+- Keep the existing 27 command IDs, `search_skills` and `load_skill` contracts unchanged.
+
 ## v1.10.0
 
 - Add `ai-dev-framework mcp` for local discovery, on-demand guidance, dependency planning and evidence checks over stdio.
