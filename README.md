@@ -4,7 +4,7 @@
 
 Find the right engineering skill for a change, divide work across clear file boundaries, and check the evidence before a human integrates it.
 
-The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 documents and four read-only tools. It does not launch workers, modify your repository, contact a model provider or approve changes. Your client controls execution.
+The local [Model Context Protocol](https://modelcontextprotocol.io/) server starts with 27 catalog entries and four read-only tools. This checkout also includes an [opt-in execution runtime](docs/runtime.md) for signed checks, recoverable workflows, OpenCode delegation and framework updates. The published 1.10.0 example below uses the read-only interface.
 
 ## Try a change that fails review
 
@@ -41,6 +41,19 @@ The first run downloads the package. No `install` or `link` command is required 
 
 See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. `load_skill` also returns links to referenced support documents. Read them on demand with `resources/read`. Skill bodies preserve their original language. Metadata and tool descriptions are in English.
 
+## Run a supervised workflow from this checkout
+
+On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `node bin/cli.js mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
+
+| Goal | Additional MCP tools |
+|---|---|
+| Inspect permitted text and prepare reports | `inspect_files`, `search_codebase`, `emit_structured_output` |
+| Persist a plan and recover its progress | `create_workflow`, `get_workflow_status`, `resume_workflow`, `cancel_workflow` |
+| Authorize and verify an action | `request_approval`, `run_command`, `dispatch_subagent`, `validate_handoff` |
+| Keep the framework current | `search_update`, `update_framework` |
+
+The runtime returns proposed changes for human integration. The update tools distinguish the running process, installed package and managed catalog. They do not rewrite a client's pinned command. New features in this branch are not part of the 1.10.0 release.
+
 ## Native CLI integrations
 
 The CLI can still write local instructions for Claude Code, Codex, Copilot, Gemini, OpenCode and Antigravity. Use only the integrations you want. For a clean, disposable home:
@@ -56,10 +69,14 @@ node bin/cli.js status
 | Command | Purpose |
 | --- | --- |
 | `mcp` | Start the local stdio server |
+| `mcp --runtime FILE` | Enable the [policy-bound runtime](docs/runtime.md) |
+| `review FILE ID [approve\|reject\|revoke] [SIGNATURE]` | Export a decision or verify and import its detached signature |
+| `review FILE metrics` | Print local daily aggregates |
 | `install` / `install --backup-legacy` | Install the catalog or preserve an unmanaged 1.9.1 home before migration |
 | `link <agent>` / `inject <ide>` | Write native skills or project instructions |
 | `status` / `check-update` | Inspect local state or check npm |
 | `update` / `update --offline` | Update globally or reapply installed files |
+| `update --offline --linked-only` | Refresh the catalog and previously linked global integrations |
 | `uninstall` | Remove unmodified managed global files |
 
 Read [migration and rollback](docs/migration.md) before upgrading a previous install. See the [complete CLI and slash-command reference in Portuguese](docs/cli.pt-BR.md).

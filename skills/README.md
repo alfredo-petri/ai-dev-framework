@@ -17,8 +17,8 @@ Capabilities compostas e reutilizáveis. Usadas por agents e sub-agents para exe
 | `commit-changes` | Agrupa e executa commits semânticos por funcionalidade | Agents após entrega de mudanças reais |
 | `open-github-issue` | Abre issue no GitHub com label correlata antes de implementar | Agents — primeiro passo após classify-change |
 | `close-github-issue` | Comenta resumo e fecha a issue ao concluir implementação | Agents — último passo após commit-changes |
-| `search-update` | Verifica atualizações disponíveis (uma vez por sessão) | Primeiro uso de qualquer recurso do framework |
-| `update` | Atualiza framework para a versão mais recente | Após `search-update` com aprovação do usuário |
+| `search-update` | Consulta versões com `search_update` ou CLI | Sob solicitação ou consulta habilitada |
+| `update` | Instala versão aprovada e reaplica integrações via `update_framework` ou CLI | Após `search-update` com aprovação do usuário |
 | `project-init` | Inicializa infraestrutura de contexto AI em um projeto | Primeira configuração do projeto |
 | `create-flowchart` | Cria diagramas Mermaid e viewers HTML interativos | Pedidos de fluxograma, arquitetura, sequência ou fluxo |
 

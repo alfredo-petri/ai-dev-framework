@@ -1,70 +1,33 @@
 # update
 
-**Skill**: Atualização do ai-dev-framework para a versão mais recente.
+**Skill**: Instalar uma versão confirmada do AI Dev Framework e reaplicar o catálogo e os vínculos gerenciados.
 
 ## Quando usar
 
-Invocada após `skills/search-update.md` quando o usuário confirma que deseja atualizar.
-
-## Pré-requisito
-
-Aprovação explícita do usuário. **Nunca executar sem confirmação.**
-
-Se invocada diretamente (sem passar por `search-update`), apresentar primeiro:
-
-```
-Versão instalada: v<X.Y.Z>
-Esta ação atualizará o pacote global via npm e reaplicará as integrações detectadas. Personalizações podem exigir resolução manual.
-Confirma a atualização? (s/n)
-```
-
-Só prosseguir com resposta afirmativa.
+Após `skills/search-update.md` ou quando o usuário solicitar uma atualização ou reparo. Nunca instalar sem aprovação explícita.
 
 ## Procedimento
 
-### 1. Executar atualização
+### 1. Identificar o destino
 
-Invocar `tools/run-command.md`:
+Usar o resultado de `search_update` ou consultar a tool com `{}`. Mostrar versão em execução, pacote no destino, catálogo nativo, versão proposta, notas da versão e integrações afetadas. Sem novidade, encerrar. Em caso de reparo, preservar personalizações e explicar o conflito. Sem destino configurado, solicitar ao operador a configuração da manutenção.
 
-```bash
-ai-dev-framework update
-```
+### 2. Obter a decisão independente
 
-Este comando:
-1. Baixa a versão mais recente do npm
-2. Atualiza arquivos gerenciados em `~/.ai-dev-framework/`. Em caso de conflito, preservar o arquivo, revisar o backup e repetir `update --offline` após resolver a divergência
-3. Re-injeta referência em todos os agents CLI detectados
+No MCP com execução habilitada, chamar `request_approval` com `{"update":"X.Y.Z"}`, substituindo X.Y.Z pela versão exata de `latest`. Se a resposta for `installed`, conferir se basta reconectar. Se for `pending`, apresentar `approvalId` ao operador para revisão externa. Não solicitar chaves, assinar em nome dele ou interpretar uma mensagem do chat como autorização do executor.
 
-### 2. Aguardar conclusão
+### 3. Instalar e conferir
 
-O comando pode levar alguns segundos. Aguardar output completo.
+Após a decisão assinada, chamar `update_framework` com `{"approvalId":"…"}`. Se a versão, o destino ou os vínculos mudarem, consultar novamente e obter nova decisão. Se houver recusa ou revogação, parar.
 
-### 3. Confirmar resultado
+- `passed`: informar a versão instalada, os vínculos reaplicados e o caminho `cli`. Atualizar a referência do cliente com autorização do titular e reconectar. Confirmar `running`, `global` e, se existir, `managed` com `search_update`.
+- `failed` ou interrupção: informar a fase e conferir o estado atual. O pacote pode ter sido instalado antes de um conflito nos arquivos. Preservar arquivos personalizados; resolver o conflito e solicitar reparo. Não afirmar que houve reversão automática.
+- Um cliente fixado em uma versão anterior pelo `npx` continua nela até que a configuração seja ajustada.
 
-**Se sucesso** (output contém "✓ Update complete"):
-- Informar ao usuário: "ai-dev-framework atualizado com sucesso para v<nova-versão>"
-- Prosseguir com a tarefa original do usuário usando os arquivos atualizados
+### 4. Alternativa para uso nativo
 
-**Se falha** (comando retornou erro):
-- Informar o erro exato ao usuário
-- Sugerir: verificar conexão e tentar novamente com `ai-dev-framework update`
-- Prosseguir com a versão instalada atualmente
-
-## Regras
-
-- Nunca executar sem aprovação explícita do usuário
-- Não tentar executar update parcial — o comando é atômico
-- Se falhar, não bloquear a sessão — prosseguir com versão atual
+Fora do MCP, somente a pedido do titular e após confirmação explícita, seguir `tools/run-command.md` com `ai-dev-framework update`. Para reaplicar apenas o pacote já instalado e os vínculos existentes, usar `ai-dev-framework update --offline --linked-only`. Conferir com `ai-dev-framework status`. Não usar a CLI para contornar uma recusa do MCP.
 
 ## Saída esperada
 
-```
-✓ ai-dev-framework atualizado para v<nova-versão>
-```
-
-Ou em caso de falha:
-
-```
-✗ Atualização falhou: <erro>
-Prosseguindo com a versão atual (v<versão>).
-```
+Versões antes e depois, integrações atualizadas, conflitos preservados e eventuais passos para reconexão.

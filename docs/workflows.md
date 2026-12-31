@@ -1,6 +1,6 @@
 # Workflow contracts
 
-The catalog, dependency planner and handoff checker are separate from the transport. The stdio adapter exposes only metadata, packaged documents and deterministic checks. It holds no authorization tokens or workflow state. The CLI's write operations are not registered as MCP tools.
+This page describes the **default read-only server**. The catalog, dependency planner and handoff checker are separate from the transport. A plain `mcp` session exposes only metadata, packaged documents and deterministic checks. See [the optional runtime](runtime.md) for durable workflows, signed decisions, executable tools and maintenance.
 
 ## Client and discovery contract
 

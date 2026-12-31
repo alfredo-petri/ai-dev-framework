@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.12.0
+
+- Add an opt-in local MCP runtime with scoped inspection, literal search, structured reports, SQLite workflows and independently signed decisions.
+- Verify command results in disposable Git worktrees. Dispatch bounded OpenCode assignments, preserve successful siblings and check combined output before human integration.
+- Connect `search-update` and `update` to version discovery and approved, exact-version installation with native adapter refresh. See [runtime setup](docs/runtime.md).
+
 ## v1.10.0
 
 - Add `ai-dev-framework mcp` for local discovery, on-demand guidance, dependency planning and evidence checks over stdio.
