@@ -73,7 +73,7 @@ Read [migration and rollback](docs/migration.md) before upgrading a previous ins
 
 ## CI and releases
 
-PR checks cover the native CLI on Node 18 and the full catalog, SDK and packaged demo on Node 22.12 and 24. The [release workflow](.github/workflows/npm-publish.yml) runs only on `master` for a matching `chore(release): vX.Y.Z` commit. It verifies the changelog and npm source commit before completing a tag and GitHub Release. On a partial failure, inspect the registry and rerun the original job. Stop on conflicting provenance. Never repoint a tag or reuse a version; pin the previous good package while preparing a correction.
+PR checks cover the native CLI on Node 18 and the full catalog, SDK and packaged demo on Node 22.12 and 24. The [release workflow](.github/workflows/npm-publish.yml) runs only on `master` for a matching `chore(release): vX.Y.Z` commit. It uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions OIDC and verifies the changelog and npm source commit before completing a tag and GitHub Release. On a partial failure, inspect the registry and rerun the original job. Stop on conflicting provenance. Never repoint a tag or reuse a version; pin the previous good package while preparing a correction.
 
 ## License
 

@@ -11,12 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
       - name: Verify release source and public state
         id: plan
         run: node .github/release.cjs
@@ -25,11 +25,9 @@ jobs:
       - run: npm ci --ignore-scripts --include=optional
       - run: npm test
       - run: npm run demo
-      - name: Publish a new version only
+      - name: Publish a new version with npm trusted publishing
         if: steps.plan.outputs.publish == 'true'
-        run: npm publish --ignore-scripts --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --ignore-scripts --access public --registry=https://registry.npmjs.org/
       - name: Verify registry provenance before tagging
         id: verified
         run: node .github/release.cjs --verify-npm

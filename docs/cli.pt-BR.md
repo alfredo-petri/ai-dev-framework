@@ -742,7 +742,7 @@ O push em `master` aciona a publicação somente se o título do commit for exat
 
 Se o npm já tiver a versão, a Action exige que `gitHead` corresponda ao mesmo commit antes de completar a tag e a GitHub Release. Em falha parcial, conferir o registro e repetir a execução original. Não mover tags.
 
-**Setup:** adicionar `NPM_TOKEN` como secret no repositório (`Settings → Secrets → Actions`).
+**Autenticação:** no npm, em `@alfredo-petri/ai-dev-framework` → Settings → Trusted publishing, vincular GitHub Actions ao proprietário `alfredo-petri`, repositório `ai-dev-framework`, workflow `npm-publish.yml`, sem ambiente. Habilitar a permissão de publicação direta (`npm publish`). O workflow usa OIDC em um runner hospedado pelo GitHub, sem ler `NPM_TOKEN`. Se o vínculo estiver ausente, configurá-lo e executar novamente o job original.
 
 O fluxo recomendado para publicar uma nova versão:
 
