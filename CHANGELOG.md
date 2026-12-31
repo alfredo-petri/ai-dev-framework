@@ -8,6 +8,8 @@
 - Load packaged reference material via MCP resources. Use Node 22.12+ for MCP; native CLI commands retain Node 18 support.
 - Gate publication on the exact release subject and verify the source revision before creating missing tags and GitHub Releases.
 
+Start the local server with `npx -y @alfredo-petri/ai-dev-framework@1.10.0 mcp`. See the [client configuration](https://github.com/alfredo-petri/ai-dev-framework/tree/v1.10.0#connect-an-mcp-client) and [native migration guide](https://github.com/alfredo-petri/ai-dev-framework/blob/v1.10.0/docs/migration.md).
+
 ## v1.9.1
 
 ### CLI

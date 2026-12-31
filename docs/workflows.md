@@ -47,7 +47,7 @@ The result identifies `verify` as failed. Return the defect to the encoder owner
 
 **Trust boundary:** the decision, revision, owner and evidence are caller assertions. A client can misrepresent them. The server tests internal consistency, not identity, evidence authenticity or the actual repository. Bind decisions to immutable revisions and check live authorization in the system that performs a write. Never use the readiness result alone as permission to merge or publish.
 
-## Distribution recommendation for review
+## Distribution decision for v1.10.0
 
 | Option | Benefit | Trade-off |
 |---|---|---|
@@ -55,7 +55,7 @@ The result identifies `verify` as failed. Return the defect to the encoder owner
 | Registry listing | Discoverable install instructions for clients that use that registry | Listing alone does not run a server or solve authentication |
 | Hosted MCP service | Shared upgrades, clients need no local runtime | Requires tenant isolation, authentication, retention policy, monitoring and ongoing operations |
 
-Start with a pinned local package once released. Let users select an adapter without requiring global installation. Defer a registry listing until installation metadata and recovery are verified; revisit hosting only when shared execution justifies the operational cost. No channel change or release is implied by this recommendation.
+For v1.10.0, use the existing npm package with a pinned version and local stdio. Users can select an adapter without requiring global installation. Defer a separate MCP registry listing until installation metadata and recovery are verified; revisit hosting only when shared execution justifies the operational cost.
 
 ### Delivery checks · 2026-12-31
 
@@ -64,4 +64,4 @@ Start with a pinned local package once released. Let users select an adapter wit
 - **Remote:** [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) would require a compatible client, network access, server operations and an [authorization design](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization). Plans and evidence would leave the device. Roll back the deployed service and its schema together. No hosted endpoint is offered.
 - **Clients:** the SDK example exercises all four tools and resource reads. [VS Code](https://code.visualstudio.com/docs/copilot/customization/mcp-servers) uses `servers` in `mcp.json`; [Claude Code](https://code.claude.com/docs/en/mcp) supports local stdio. These are documented setup options, not live certification. Native CLI adapters are tested for generated files only.
 
-Before release, verify `npm ci --include=optional --ignore-scripts`, `npm test`, tarball installation, demo, denied reads and [rollback](migration.md). A channel and version decision by the maintainer is still required.
+For each release, verify `npm ci --include=optional --ignore-scripts`, `npm test`, tarball installation, demo, denied reads and [rollback](migration.md). After publication, compare the registry's `gitHead` with the Git tag and run the demo from a fresh npm installation.
