@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.12.1
+
+- Release workflow: wait up to 15 minutes for npm to serve a new version and its tarball before verifying the source commit. Versions 1.10.0 and 1.12.0 needed a manual rerun to create the tag and GitHub Release. No change to the CLI or MCP tools.
+
 ## v1.12.0
 
 - Add `get_skill_details`, a read-only MCP tool that returns a catalog entry's metadata, complete instructions, section index, direct and reverse references and bundled support documents in one call.
