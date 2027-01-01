@@ -4,7 +4,7 @@
 
 Find the right engineering skill for a change, divide work across clear file boundaries, and check the evidence before a human integrates it.
 
-The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 prompts, 23 reference documents and five read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, OpenCode delegation and framework updates. Without it, the server does not launch workers, modify your repository or contact a model provider.
+The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 prompts, 23 reference documents and six read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, OpenCode delegation and framework updates. Without it, the server does not launch workers, modify your repository or contact a model provider.
 
 **Upgrading from 1.x?** Version 2 requires Node.js 22.12+ and an MCP client. If the legacy updater failed during native refresh, the package may already be installed. See the [optional read-only check and manual rollback](docs/migration.md) before retrying.
 
@@ -29,7 +29,7 @@ From this checkout with Node.js 22.12+ and `npm ci --ignore-scripts`, pick **one
 | --- | --- |
 | OpenCode 2, local package | `node examples/connect.js opencode` |
 | Client with `mcpServers`, local package | `node examples/connect.js mcpServers` |
-| Check a published package instead | `node examples/connect.js opencode --pin 2.1.0` |
+| Check a published package instead | `node examples/connect.js opencode --pin 2.2.0` |
 | Check a [supervised policy](docs/runtime.md) | `node examples/connect.js mcpServers --runtime /absolute/path/to/policy.json` |
 
 Either client accepts both options. The default check is offline and read-only: no Git, SQLite, project files or client settings are needed. `--pin` checks the exact 2.x.y release on the public npm registry and runs it with `npx` in a temporary directory with a fresh cache. The generated `npx` command will use your client's environment when you connect later.
@@ -51,13 +51,13 @@ Use the [npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framew
   "mcpServers": {
     "ai-dev-framework": {
       "command": "npx",
-      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.1.0", "mcp"]
+      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.2.0", "mcp"]
     }
   }
 }
 ```
 
-The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.1.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
+The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.2.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
 
 For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the project's `opencode.json`, merging it with existing settings:
 
@@ -67,7 +67,7 @@ For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the
     "servers": {
       "adf": {
         "type": "local",
-        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.1.0", "mcp"]
+        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.2.0", "mcp"]
       }
     }
   }
@@ -81,6 +81,7 @@ The server sends discovery instructions at initialization. Each of the 17 skills
 If the client only exposes tools, ask it to find a procedure and read the matching document:
 
 - **`search_skills`** — Send `{"query":"risk matrix"}` or `{}` to discover matching names, families and descriptions.
+- **`recommend_skills`** (2.2.0+) — Send `{"request":"Corrija o erro no cálculo do frete"}` in English or Portuguese. Add `context` and `technologies` if they help. The result ranks up to three entries with reasons, or asks a question when the request is ambiguous. It uses only the text you send and [fixed local rules](docs/workflows.md#recommend-a-skill-from-a-request).
 - **`load_skill`** — Request `{"name":"ai-df-skill-build-risk-matrix"}` to read one document by ID.
 - **`get_skill_details`** (1.12.0+) — Send `{"name":"build-risk-matrix"}` to receive the complete skill, metadata, section index, related catalog entries and the full report template together.
 - **`plan_change`** — Send the change type, revision, contract flag and tasks to get ordered waves, roles and review checkpoints.
@@ -92,7 +93,7 @@ See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. 
 
 For a guided review without manual OpenSSL commands, use the [offline reviewer](docs/runtime.md#guided-review-without-openssl) on a separate trusted device. The reviewer inspects one exported decision, confirms the action and returns a detached signature. Never give the assistant a private key.
 
-On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.1.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
+On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.2.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
 
 | Goal | Additional MCP tools |
 |---|---|
@@ -103,7 +104,7 @@ On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent
 
 The runtime returns proposed changes for human integration. Update tools compare the running version, the package at the operator's prefix and npm. They do not rewrite a client's pinned command. The OpenCode delegation adapter is tested against a protocol fixture, not yet against a live model.
 
-**Before delegating with 2.1.0**, review the [task's input scope](docs/runtime.md#choose-what-leaves-the-project). For example, `files: ["csv.js"]` allows a proposal for that file. To supply a read-only dependency, add `readFiles: ["schema.txt"]` and allow both paths in the operator's `opencode.files`. Check the outgoing bytes, model and verifier scope before signing. **The 2.0.0 adapter sends all policy files**; reconnect to 2.1.0 before relying on task-level limits.
+**Before delegating with 2.1.0 or later**, review the [task's input scope](docs/runtime.md#choose-what-leaves-the-project). For example, `files: ["csv.js"]` allows a proposal for that file. To supply a read-only dependency, add `readFiles: ["schema.txt"]` and allow both paths in the operator's `opencode.files`. Check the outgoing bytes, model and verifier scope before signing. **The 2.0.0 adapter sends all policy files**; reconnect to 2.1.0 or later before relying on task-level limits.
 
 ### Server and operator commands
 

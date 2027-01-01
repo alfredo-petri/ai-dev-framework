@@ -5,6 +5,7 @@ const { version } = require('../package.json');
 const { SKILL_WRAPPERS: entries } = require('./catalog');
 const { planChange, planInput, reviewHandoff, reviewInput } = require('./workflow');
 const { createDetailsLookup } = require('./skill-details');
+const { recommendInput, createRecommender } = require('./recommend');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -34,7 +35,8 @@ function loadEntry(entry, root = path.resolve(__dirname, '..')) {
 
 async function start(policy) {
   const server = new McpServer({ name: 'ai-dev-framework', version }, {
-    instructions: 'For engineering changes, reviews or testing, use search_skills with English keywords. ' +
+    instructions: 'For engineering changes, reviews or testing, use search_skills with English keywords ' +
+      'or recommend_skills with the request as written. ' +
       'Before applying a matching procedure, call load_skill with its exact ID or get_skill_details for related guidance. ' +
       'Catalog prompts provide the same instructions. They do not authorize execution.',
   });
@@ -68,6 +70,8 @@ async function start(policy) {
       const matches = entries.filter(e => words.every(w => `${e.name} ${e.description}`.toLowerCase().includes(w)));
       return { matches: matches.map(({ name, description, file }) => ({ name, description, family: file.split('/')[0] })) };
     });
+  tool('recommend_skills', 'Rank catalog entries for a request in English or Portuguese, with reasons. Uses only the supplied text; reads no project files. Ask the user when the result is ambiguous.',
+    recommendInput, createRecommender(entries));
   tool('load_skill', 'Read one bundled Markdown document by exact catalog ID. Does not run its instructions.',
     z.strictObject({ name: z.string().regex(/^ai-df-[a-z0-9-]{1,58}$/) }),
     ({ name }) => {

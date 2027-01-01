@@ -16,7 +16,7 @@ From a trusted checkout containing [the example](../examples/migration.js) with 
 Supply the observed `--running` and verified `--target` versions yourself. Example for a 1.12.1 client:
 
 ```sh
-node examples/migration.js --inspect-legacy --running 1.12.1 --target 2.1.0 --prefix /absolute/npm/prefix
+node examples/migration.js --inspect-legacy --running 1.12.1 --target 2.2.0 --prefix /absolute/npm/prefix
 ```
 
 The report shows `installed` (null if unconfirmed), `catalog`, `pending`, recognized client record count (`links`), `edited` and proposed steps. Counts may be partial if inspection stops. The check never walks directories, downloads packages, edits files, signs a decision or starts a cleanup. Cancel by stopping the process. Repeating the check has no side effects. Connecting to MCP never triggers it.
@@ -31,7 +31,7 @@ The report shows `installed` (null if unconfirmed), `catalog`, `pending`, recogn
 
 1. Save your client configuration, project instructions and any personalized catalog files. Stop active workflows before changing versions. Use Node.js 22.12+ (22.13+ recommended for SQLite).
 2. Replace the server command with the [pinned stdio configuration](../README.md#connect-an-mcp-client). The SDK is required and installs with the package. Keep the policy outside the project if you use `mcp --runtime FILE`. Reconnect.
-3. Check the server version and `search_skills` with `{}`. Expect 27 entries, five default tools and 23 support resources. Compare the `ai-df-skill-write-tests` prompt with `load_skill` for that ID. Client menus may prefix, rename or hide prompts. A search hit never grants permission to execute.
+3. Check the server version and `search_skills` with `{}`. Expect 27 entries, six default tools (five before 2.2.0) and 23 support resources. Compare the `ai-df-skill-write-tests` prompt with `load_skill` for that ID. Client menus may prefix, rename or hide prompts. A search hit never grants permission to execute.
 4. If you only used MCP, you are done. Otherwise disable the old Claude plugin in the client and review the cleanup instructions below. The MCP server does not scan or remove old installations.
 
 ## Mapping old commands
