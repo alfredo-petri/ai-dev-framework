@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.1
+
+- Diagnose interrupted 1.x updates without retrying native refresh. Add a read-only migration check for explicitly authorized legacy locations and a manual recovery path for edited, linked or uncertain files.
+
 ## v2.1.0
 
 - Limit OpenCode input to the assignment's writable files and explicitly permitted read-only dependencies. The signed review shows the exact file scope, byte counts and input limit. Local verification still checks the complete candidate.
