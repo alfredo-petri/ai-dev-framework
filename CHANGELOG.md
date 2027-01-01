@@ -1,7 +1,9 @@
 # Changelog
 
-## v2.0.1
+## v2.1.0
 
+- Add a guided MCP connection example for OpenCode 2 and `mcpServers` clients. Verify a local package or an explicit npm pin, discover and load a skill over stdio, then print a configuration snippet without editing the client.
+- Check Git, SQLite and operator policy only for an explicitly requested supervised connection. Keep the existing MCP and independent review interfaces.
 - Refresh the repository launch kit for the published 2.0.0 release, including accessible artwork, the MCP-only migration path, the CSV walkthrough and the limits of the available evidence.
 
 ## v2.0.0
