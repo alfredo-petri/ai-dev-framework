@@ -27,6 +27,7 @@ jobs:
           cd "$target"
           export HOME="$target/home"
           mkdir "$HOME"
+          node node_modules/@alfredo-petri/ai-dev-framework/examples/connect.js opencode
           node node_modules/@alfredo-petri/ai-dev-framework/examples/csv.js
           node - <<'NODE'
           const assert = require('node:assert/strict');

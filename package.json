@@ -1,6 +1,6 @@
 {
   "name": "@alfredo-petri/ai-dev-framework",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Local MCP server for engineering skills, workflow planning and supervised execution",
   "scripts": {
     "test": "node --test test/*.test.js",

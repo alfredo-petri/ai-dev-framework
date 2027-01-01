@@ -21,6 +21,29 @@ The [CSV example](examples/csv.js) starts a real stdio client and server. A prop
 
 ## Connect an MCP client
 
+### Check the connection before editing settings
+
+From this checkout with Node.js 22.12+ and `npm ci --ignore-scripts`, pick **one** command. The [connection example](examples/connect.js) is a temporary MCP client. It prints a configuration only after it connects, finds `ai-df-skill-write-tests`, loads the document and disconnects.
+
+| Goal | Command |
+| --- | --- |
+| OpenCode 2, local package | `node examples/connect.js opencode` |
+| Client with `mcpServers`, local package | `node examples/connect.js mcpServers` |
+| Check a published package instead | `node examples/connect.js opencode --pin 2.0.0` |
+| Check a [supervised policy](docs/runtime.md) | `node examples/connect.js mcpServers --runtime /absolute/path/to/policy.json` |
+
+Either client accepts both options. The default check is offline and read-only: no Git, SQLite, project files or client settings are needed. `--pin` checks the exact 2.x.y release on the public npm registry and runs it with `npx` in a temporary directory with a fresh cache. The generated `npx` command will use your client's environment when you connect later.
+
+Only `--runtime` opens local SQLite state and checks the policy's file count, without reading file contents, requesting a signature or running a workflow. Use a POSIX host, Git on `PATH` and Node 22.13+ with SQLite. On 22.12 the example adds `--experimental-sqlite` for local packages only.
+
+1. Read the report on stderr: server version, scope, tool count, advertised capabilities and elapsed time to the first skill. `setup/connect: 1/1` means this SDK check succeeded. It does not test your editor or a model.
+2. Copy **only the `adf` entry** from the JSON on stdout into the matching section below. Keep other integrations. If the name already exists, compare the commands before replacing it or choose another name. Keep the checkout in place for local commands.
+3. Restart the connection in your client. If prompts are hidden, call `search_skills` with `{"query":"write-tests"}`, then `load_skill` with `{"name":"ai-df-skill-write-tests"}`. To disconnect, stop the server and remove only the entry you added.
+
+On `setup/connect: 0/1`, no configuration is printed. Check the release number or omit `--pin` for offline use. For a failed handshake, check the executable paths and dependencies. For supervised mode, verify the external policy, reviewer public key and runtime state permissions. Correct the problem and repeat the same check. The example never edits a client profile.
+
+### Configure manually
+
 Use the [npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framework) over stdio. Pin a published version in the client. Example for clients using `mcpServers`:
 
 ```json
@@ -96,7 +119,7 @@ The runtime returns proposed changes for human integration. Update tools compare
 
 ## CI and releases
 
-PR checks cover the catalog, prompts, SDK, runtime and packaged demo on Node 22.12 and 24. The [release workflow](https://github.com/alfredo-petri/ai-dev-framework/actions/workflows/npm-publish.yml) runs only on `master` for a matching `chore(release): vX.Y.Z` commit. It uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions OIDC and verifies the changelog, then waits up to 15 minutes for npm to serve the package and checks its source commit before completing a tag and GitHub Release. On a partial failure, inspect the registry and rerun the original job. Stop on conflicting provenance. Never repoint a tag or reuse a version; pin the previous good package while preparing a correction.
+PR checks cover the catalog, prompts, SDK, runtime, packaged connection check and demo on Node 22.12 and 24. The [release workflow](https://github.com/alfredo-petri/ai-dev-framework/actions/workflows/npm-publish.yml) runs only on `master` for a matching `chore(release): vX.Y.Z` commit. It uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions OIDC and verifies the changelog, then waits up to 15 minutes for npm to serve the package and checks its source commit before completing a tag and GitHub Release. On a partial failure, inspect the registry and rerun the original job. Stop on conflicting provenance. Never repoint a tag or reuse a version; pin the previous good package while preparing a correction.
 
 ## License
 
