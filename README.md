@@ -6,7 +6,7 @@ Find the right engineering skill for a change, divide work across clear file bou
 
 The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 prompts, 23 reference documents and five read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, OpenCode delegation and framework updates. Without it, the server does not launch workers, modify your repository or contact a model provider.
 
-**Upgrading from 1.x?** Version 2 requires Node.js 22.12+ and an MCP client. See [migration and rollback](docs/migration.md) before switching.
+**Upgrading from 1.x?** Version 2 requires Node.js 22.12+ and an MCP client. If the legacy updater failed during native refresh, the package may already be installed. See the [optional read-only check and manual rollback](docs/migration.md) before retrying.
 
 ## Try a change that fails review
 
