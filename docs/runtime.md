@@ -4,7 +4,7 @@
 
 ## First check
 
-Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.0.0` instead.
+Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.1.0` instead.
 
 1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. For example, with OpenSSL 3:
 
@@ -67,7 +67,7 @@ Add an optional policy field `opencode` with `executable` (absolute path to a tr
 
 ### Choose what leaves the project
 
-**Version matters:** the published 2.0.0 runtime sends every policy file to the adapter. For the following behavior use this checkout, reconnect and create a new workflow. Old approvals do not transfer. A policy without `opencode.files` now permits **only the task's explicit write targets** as inputs. It cannot grant extra reads. An empty adapter list permits no files.
+**Version matters:** the 2.0.0 runtime sends every policy file to the adapter. For the following behavior switch to 2.1.0, reconnect and create a new workflow. Old approvals do not transfer. A policy without `opencode.files` now permits **only the task's explicit write targets** as inputs. It cannot grant extra reads. An empty adapter list permits no files.
 
 Example policy fragment (both files must also be in the project's top-level `files`):
 
