@@ -29,7 +29,7 @@ From this checkout with Node.js 22.12+ and `npm ci --ignore-scripts`, pick **one
 | --- | --- |
 | OpenCode 2, local package | `node examples/connect.js opencode` |
 | Client with `mcpServers`, local package | `node examples/connect.js mcpServers` |
-| Check a published package instead | `node examples/connect.js opencode --pin 2.0.0` |
+| Check a published package instead | `node examples/connect.js opencode --pin 2.1.0` |
 | Check a [supervised policy](docs/runtime.md) | `node examples/connect.js mcpServers --runtime /absolute/path/to/policy.json` |
 
 Either client accepts both options. The default check is offline and read-only: no Git, SQLite, project files or client settings are needed. `--pin` checks the exact 2.x.y release on the public npm registry and runs it with `npx` in a temporary directory with a fresh cache. The generated `npx` command will use your client's environment when you connect later.
@@ -51,13 +51,13 @@ Use the [npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framew
   "mcpServers": {
     "ai-dev-framework": {
       "command": "npx",
-      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.0.0", "mcp"]
+      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.1.0", "mcp"]
     }
   }
 }
 ```
 
-The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.0.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
+The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.1.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
 
 For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the project's `opencode.json`, merging it with existing settings:
 
@@ -67,7 +67,7 @@ For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the
     "servers": {
       "adf": {
         "type": "local",
-        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.0.0", "mcp"]
+        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.1.0", "mcp"]
       }
     }
   }
@@ -90,7 +90,7 @@ See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. 
 
 ## Run a supervised workflow
 
-On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.0.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
+On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.1.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
 
 | Goal | Additional MCP tools |
 |---|---|
@@ -100,6 +100,8 @@ On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent
 | Keep the framework current | `search_update`, `update_framework` |
 
 The runtime returns proposed changes for human integration. Update tools compare the running version, the package at the operator's prefix and npm. They do not rewrite a client's pinned command. The OpenCode delegation adapter is tested against a protocol fixture, not yet against a live model.
+
+**Before delegating with 2.1.0**, review the [task's input scope](docs/runtime.md#choose-what-leaves-the-project). For example, `files: ["csv.js"]` allows a proposal for that file. To supply a read-only dependency, add `readFiles: ["schema.txt"]` and allow both paths in the operator's `opencode.files`. Check the outgoing bytes, model and verifier scope before signing. **The 2.0.0 adapter sends all policy files**; reconnect to 2.1.0 before relying on task-level limits.
 
 ### Server and operator commands
 

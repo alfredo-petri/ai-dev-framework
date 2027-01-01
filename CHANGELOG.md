@@ -2,6 +2,8 @@
 
 ## v2.1.0
 
+- Limit OpenCode input to the assignment's writable files and explicitly permitted read-only dependencies. The signed review shows the exact file scope, byte counts and input limit. Local verification still checks the complete candidate.
+- Existing policies now send only each task's writable files. To share additional context, authorize it in the policy, declare it on the task and request a fresh decision.
 - Add a guided MCP connection example for OpenCode 2 and `mcpServers` clients. Verify a local package or an explicit npm pin, discover and load a skill over stdio, then print a configuration snippet without editing the client.
 - Check Git, SQLite and operator policy only for an explicitly requested supervised connection. Keep the existing MCP and independent review interfaces.
 - Refresh the repository launch kit for the published 2.0.0 release, including accessible artwork, the MCP-only migration path, the CSV walkthrough and the limits of the available evidence.

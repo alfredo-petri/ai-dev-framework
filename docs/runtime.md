@@ -4,7 +4,7 @@
 
 ## First check
 
-Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.0.0` instead.
+Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.1.0` instead.
 
 1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. For example, with OpenSSL 3:
 
@@ -63,7 +63,38 @@ Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` 
 
 ## Delegation and recovery
 
-Add an optional policy field `opencode` with `executable` (absolute path to a trusted OpenCode V2 executable), `model` (`provider/model`) and, if needed, `credentialEnv` (the name of one provider environment variable ending in `_API_KEY`). The model sees the assignment, selected role guidance and **all policy files** with ancestor proposals applied. Use small, non-sensitive scopes. The operator is responsible for provider access, cost and machine-wide configuration. The adapter uses `opencode --standalone run --model …` with a disposable home, tool denials and a JSON request on stdin. It expects one JSON object on stdout with a six-field `report` and `edits` containing `{file,text}` replacements. Invalid output fails closed.
+Add an optional policy field `opencode` with `executable` (absolute path to a trusted OpenCode V2 executable), `model` (`provider/model`) and, if needed, `credentialEnv` (the name of one provider environment variable ending in `_API_KEY`). The operator is responsible for provider access, cost and machine-wide configuration. The adapter uses `opencode --standalone run --model …` with a disposable home, tool denials and a JSON request on stdin. It expects one JSON object on stdout with a six-field `report` and `edits` containing `{file,text}` replacements. Invalid output fails closed.
+
+### Choose what leaves the project
+
+**Version matters:** the 2.0.0 runtime sends every policy file to the adapter. For the following behavior switch to 2.1.0, reconnect and create a new workflow. Old approvals do not transfer. A policy without `opencode.files` now permits **only the task's explicit write targets** as inputs. It cannot grant extra reads. An empty adapter list permits no files.
+
+Example policy fragment (both files must also be in the project's top-level `files`):
+
+```json
+{
+  "opencode": {
+    "executable": "/absolute/path/to/opencode",
+    "model": "provider/model",
+    "files": ["csv.js", "schema.txt"],
+    "maxContextBytes": 32768
+  }
+}
+```
+
+In `create_workflow`, declare each existing write target once in `files` and each additional input once in `readFiles`. The lists must not overlap. An adapter allowlist limits both lists; it does not automatically add files. For example:
+
+```json
+{"id":"encode","owner":"developer","agent":true,"check":"csv","files":["csv.js"],"readFiles":["schema.txt"],"acceptance":"Match the declared column order"}
+```
+
+1. Put required predecessor IDs in `after`. Only the named files are sent, including the latest verified ancestor replacements for those files. Dependency edges alone do not share files. The adapter receives one assignment and optional role guidance, not the entire plan. Keep acceptance text free of unrelated data.
+2. Before signing, inspect `request.action.context`: `writable`, `readOnly`, the selected file bytes (`fileBytes`), all local candidate file bytes (`projectBytes`), and `bytes`, `maxBytes` and `inputDigest` for the complete UTF-8 stdin frame, including its newline. The digest is SHA-256. Check the model and executable in `adapter` and the broader local `verifierFiles` separately. The full project snapshot remains available to the trusted local check. The agent may propose edits only to `writable`.
+3. The default input limit is 65,536 bytes (configurable from 1 to 524,288). An oversized frame is rejected before a grant is created; reduce the scope and submit a revised workflow. If the adapter returns `{"needsContext":true}`, the attempt fails. Review which files are missing, amend the policy if needed, reconnect after a policy change and obtain fresh approvals on a new workflow. A retry cannot expand the grant.
+
+For a local `context/scope` check, compare `fileBytes / projectBytes` when the denominator is nonzero. These are proposed file bytes, not measured provider traffic or tokens. `node --test --test-name-pattern='parallel OpenCode|delegated reads' test/runtime.test.js` captures synthetic adapter input, checks for unexpected files across retry and reconnect, and verifies a byte-limit refusal. Do not retain raw inputs in telemetry.
+
+### Parallel CSV example
 
 For example, extend the [CSV plan](workflows.md#plan) with `check` on every task (operator-defined check names), `agent:true` on `select` and `encode`, and optionally `role:"ai-df-subagent-refactor-engineer"` or another exact bundled subagent ID. Declare only the existing files that task may replace. Use a final **command** task `verify` depending on both to compare the combined output against the expected CSV. All branches must converge into one final check.
 
