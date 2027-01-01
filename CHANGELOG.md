@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.0
+
+- Add a standalone offline reviewer for signed approvals, refusals and revocations. Inspect the exported decision in a terminal and confirm the exact action before generating a detached signature. The MCP server still receives only the public key.
+
 ## v2.1.0
 
 - Limit OpenCode input to the assignment's writable files and explicitly permitted read-only dependencies. The signed review shows the exact file scope, byte counts and input limit. Local verification still checks the complete candidate.

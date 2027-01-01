@@ -6,7 +6,7 @@
 
 Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.1.0` instead.
 
-1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. For example, with OpenSSL 3:
+1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. Choose the [guided reviewer](#guided-review-without-openssl) or, alternatively, OpenSSL 3:
 
    ```sh
    openssl genpkey -algorithm ED25519 -out reviewer.pem
@@ -46,7 +46,7 @@ Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` 
    node bin/cli.js review "$POLICY" "$APPROVAL_ID" approve > decision.json
    ```
 
-   On the reviewer's machine, sign the reviewed file without changing formatting or line endings:
+   On the reviewer's machine, sign the reviewed file without changing formatting or line endings. With the guided reviewer, run `node reviewer.js decision.json` instead of the OpenSSL command below:
 
    ```sh
    openssl pkeyutl -sign -rawin -inkey reviewer.pem -in decision.json -out decision.sig
@@ -60,6 +60,29 @@ Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` 
 
    For refusal or revocation use `reject` or `revoke` for both export and import and sign the new bytes. Revocation stops further use; it cannot undo effects already performed. Each execution consumes one grant.
 6. Call `run_command` with the same `{id,task}`. Inspect `get_workflow_status` and `validate_handoff` with `{"id":"<workflow UUID>"}`. A zero exit is evidence only for that configured check. A passing final check returns `ready-for-human-review` and `changes`, never permission to integrate. `review_handoff` remains a separate, stateless consistency check. `emit_structured_output` requires nonempty `objective`, `context`, `decisions`, `artifacts`, `risks` and `nextSteps` strings and always labels the report unverified.
+
+## Guided review without OpenSSL
+
+The [standalone reviewer](../examples/reviewer.js) needs only Node.js 22.12+ and an interactive POSIX terminal. Use a trusted, separately verified copy on the reviewer's device. Keep the device and its files inaccessible to the model, runtime and project. Do not run a signer supplied by a proposed change. The reviewer never connects to MCP or opens the project.
+
+1. **Reviewer, once:** copy `reviewer.js` to a private directory outside any checkout. Run `node reviewer.js init`. The script creates `~/.adf-reviewer/` with a dedicated Ed25519 key pair. The private `reviewer.pem` is an unencrypted file restricted to its owner; use a protected account and storage. Existing keys are never replaced. Send only `reviewer.pub` to the operator to configure `approver`. For existing keys or hardware-backed signing, keep the original detached workflow.
+2. **Operator:** request a decision and export the chosen action. Use the approval ID, not the workflow ID. Replace `approve` with `reject` or `revoke` when appropriate. Transfer the file unchanged using a private channel; it contains project metadata.
+
+   ```sh
+   node bin/cli.js review "$POLICY" "$APPROVAL_ID" approve > decision.json
+   ```
+
+3. **Reviewer:** run `node reviewer.js decision.json`. Review the full decision, project, task, revision, command, prior attempt and scope. For delegation, check the outgoing context and model. For updates, check the version change, destination and integrity. Compare the proposed inputs with a trusted copy independently. Non-ASCII and control characters are escaped for display; the signature covers the original bytes. The export does not contain a source diff.
+4. **Choose:** type the displayed decision word and digest prefix only if both the action and the decision match your intent. Enter alone cancels without signing. To change the decision, cancel and ask the operator for a different export. If the file changes during review, stop and start again. Return only the new `decision.json.sig` to the operator. Never reuse an old signature file after cancellation.
+5. **Operator:** import the detached signature using the **same** decision and ID. For example:
+
+   ```sh
+   node bin/cli.js review "$POLICY" "$APPROVAL_ID" approve decision.json.sig
+   ```
+
+   Require the returned `approved`, `rejected` or `revoked` state. For a workflow, confirm it via `get_workflow_status` after reconnecting. Signing locally does not change runtime state. A wrong key, altered scope, repeated import or stale request does not grant permission. Check the public key and current state; request a fresh attempt or create a new workflow if the policy or inputs changed. Revocation cannot undo previous effects.
+
+The local `approval/decide` line measures time to a signed decision, including a signed refusal. It does not count runtime acceptance. For a local acceptance check, compare successful imports with attempted imports separately from cancellations. No reviewer telemetry is uploaded. On Linux, `node --test --test-name-pattern='offline reviewer' test/runtime.test.js` exercises a disposable reviewer terminal using util-linux `script`, ephemeral keys and a simulated update registry.
 
 ## Delegation and recovery
 

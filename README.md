@@ -90,6 +90,8 @@ See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. 
 
 ## Run a supervised workflow
 
+For a guided review without manual OpenSSL commands, use the [offline reviewer](docs/runtime.md#guided-review-without-openssl) on a separate trusted device. The reviewer inspects one exported decision, confirms the action and returns a detached signature. Never give the assistant a private key.
+
 On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.1.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
 
 | Goal | Additional MCP tools |
