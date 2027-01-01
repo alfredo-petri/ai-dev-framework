@@ -23,7 +23,7 @@ test('real stdio client discovers only read-only tools and loads every packaged 
   withClient(async (call, client) => {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map(t => t.name).sort(),
-      ['get_skill_details', 'load_skill', 'plan_change', 'review_handoff', 'search_skills']);
+      ['get_skill_details', 'load_skill', 'plan_change', 'recommend_skills', 'review_handoff', 'search_skills']);
     assert(tools.every(t => t.annotations.readOnlyHint));
     assert.match(client.getInstructions(), /search_skills.*load_skill.*get_skill_details/);
     const { prompts } = await client.listPrompts();

@@ -2,7 +2,7 @@
 
 1. Save your client configuration, project instructions and any personalized catalog files. Stop active workflows before changing versions. Use Node.js 22.12+ (22.13+ recommended for SQLite).
 2. Replace the server command with the [pinned stdio configuration](../README.md#connect-an-mcp-client). The SDK is required and installs with the package. Keep the policy outside the project if you use `mcp --runtime FILE`. Reconnect.
-3. Check the server version and `search_skills` with `{}`. Expect 27 entries, five default tools and 23 support resources. Compare the `ai-df-skill-write-tests` prompt with `load_skill` for that ID. Client menus may prefix, rename or hide prompts. A search hit never grants permission to execute.
+3. Check the server version and `search_skills` with `{}`. Expect 27 entries, six default tools (five before 2.2.0) and 23 support resources. Compare the `ai-df-skill-write-tests` prompt with `load_skill` for that ID. Client menus may prefix, rename or hide prompts. A search hit never grants permission to execute.
 4. If you only used MCP, you are done. Otherwise disable the old Claude plugin in the client and review the cleanup instructions below. Version 2 does not scan or remove old installations.
 
 ## Mapping old commands

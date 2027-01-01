@@ -4,7 +4,7 @@
 
 Find the right engineering skill for a change, divide work across clear file boundaries, and check the evidence before a human integrates it.
 
-The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 prompts, 23 reference documents and five read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, OpenCode delegation and framework updates. Without it, the server does not launch workers, modify your repository or contact a model provider.
+The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 prompts, 23 reference documents and six read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, OpenCode delegation and framework updates. Without it, the server does not launch workers, modify your repository or contact a model provider.
 
 **Upgrading from 1.x?** Version 2 requires Node.js 22.12+ and an MCP client. See [migration and rollback](docs/migration.md) before switching.
 
@@ -81,6 +81,7 @@ The server sends discovery instructions at initialization. Each of the 17 skills
 If the client only exposes tools, ask it to find a procedure and read the matching document:
 
 - **`search_skills`** — Send `{"query":"risk matrix"}` or `{}` to discover matching names, families and descriptions.
+- **`recommend_skills`** (2.2.0+) — Send `{"request":"Corrija o erro no cálculo do frete"}` in English or Portuguese. Add `context` and `technologies` if they help. The result ranks up to three entries with reasons, or asks a question when the request is ambiguous. It uses only the text you send and [fixed local rules](docs/workflows.md#recommend-a-skill-from-a-request).
 - **`load_skill`** — Request `{"name":"ai-df-skill-build-risk-matrix"}` to read one document by ID.
 - **`get_skill_details`** (1.12.0+) — Send `{"name":"build-risk-matrix"}` to receive the complete skill, metadata, section index, related catalog entries and the full report template together.
 - **`plan_change`** — Send the change type, revision, contract flag and tasks to get ordered waves, roles and review checkpoints.

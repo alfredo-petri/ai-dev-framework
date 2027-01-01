@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.0
+
+- Add the read-only `recommend_skills` tool. Send a request in English or Portuguese, with optional context and technologies, to get ordered catalog entries with reasons and missing signals. Ambiguous or contradictory requests return a question; unrelated requests return no match. `search_skills` and all 27 IDs are unchanged. The default server now has six tools, 19 with the supervised runtime.
+
 ## v2.1.0
 
 - Limit OpenCode input to the assignment's writable files and explicitly permitted read-only dependencies. The signed review shows the exact file scope, byte counts and input limit. Local verification still checks the complete candidate.

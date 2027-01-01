@@ -10,6 +10,36 @@ The [example client](../examples/client.js) and server use the required `@modelc
 
 `tools/list` advertises each input schema. `search_skills` matches all whitespace-separated English terms without ranking or automatic activation. `load_skill` accepts one exact name and returns Markdown plus matching support URIs. Use `resources/list` for the 23 bundled reference documents and `resources/read` for one exact URI, e.g. `adf://catalog/templates/report-template.md`. Tool guides such as `tools/run-command.md` are text. No tool executes them. Unknown resources are denied. An unavailable entry requires repair of the installed package, not access to the caller's workspace. The demo uses no external client credentials.
 
+## Recommend a skill from a request
+
+`recommend_skills` accepts the request as written in English or Portuguese (up to 1,000 characters), optional `context` (2,000) and up to 16 `technologies`:
+
+```json
+{"request":"Escreva testes para o serviço de pagamento","technologies":["Vitest"]}
+```
+
+| `status` | Meaning | Next step |
+|---|---|---|
+| `recommended` | One entry is clearly ahead. | Call `load_skill` with the first `name`. |
+| `ambiguous` | Entries are close, a signal is missing, or the context excludes what the request asks for. | Show `question` and the alternatives to the user. |
+| `no-match` | No engineering procedure fits. | Continue without the catalog. |
+
+`recommendations` holds up to three entries in order. `reasons` quotes the matching words, `missing` names the signals that would confirm the entry, and `conflicts` lists what the context excludes. Technologies only order equal candidates; unrecognized ones appear in `unusedTechnologies`. A negation such as "do not write tests" or "sem testes" excludes that signal until the end of its clause.
+
+The [rules](../bin/recommend.js) are a fixed word list. No model is called, no project file is read and nothing is stored. A recommendation never authorizes an action. Unusual wording can miss, so `search_skills` remains available for literal English keywords.
+
+### Measured on labeled requests
+
+Run `node examples/recommend.js` to reproduce `catalog/recommend`. The [cases](../examples/recommend-cases.json) are split into development requests, used to write the rules, and evaluation requests, written beforehand and not used for tuning. First evaluation run, 2027-01-01:
+
+| Evaluation set | Correct first choice | Undue recommendation |
+|---|---|---|
+| `recommend_skills`, request as written | 18/20 | 0/8 |
+| `search_skills`, request as written | 0/20 | 0/8 |
+| `search_skills`, English keywords chosen by the maintainer | 9/20 | 1/8 |
+
+The two misses were abstentions: one ambiguous, one without a match. `search_skills` does not rank, so only a single hit counts as its first choice. The same maintainers wrote the cases and the rules, so this small synthetic set is optimistic. It detects regressions; it does not estimate accuracy in real use. If evaluation cases are ever used to change the rules, move them to development and write new ones.
+
 ## Inspect a skill in one request
 
 Call `get_skill_details` with a short name or exact public ID. A leading slash is optional. For example, these inputs select the same skill:
@@ -82,6 +112,6 @@ Use the existing npm package with a pinned version and local stdio. Defer a sepa
 - **Local:** use the [npm lockfile](https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json) for checkout builds; consumers should pin the package and retain their own lockfile. Initial installation requires a registry or a complete local cache. The installed stdio server runs offline as the local user. Only the release workflow needs a publishing credential. The maintainer pays for CI and maintenance; users provide compute. Restore the last verified package and client configuration to roll back.
 - **Discovery:** the [MCP Registry](https://modelcontextprotocol.io/registry/about) describes packages or endpoints. Maintain ownership verification and version metadata separately; a stale listing must not override a client pin. Check the package before publishing a listing, then verify discovery from a clean client.
 - **Remote:** [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) would require a compatible client, network access, server operations and an [authorization design](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization). Plans and evidence would leave the device. Roll back the deployed service and its schema together. No hosted endpoint is offered.
-- **Clients:** SDK integration tests exercise all five tools, prompts and resource reads. [VS Code](https://code.visualstudio.com/docs/copilot/customization/mcp-servers) uses `servers` in `mcp.json`; [Claude Code](https://code.claude.com/docs/en/mcp) supports local stdio. These are documented setup options, not live certification.
+- **Clients:** SDK integration tests exercise all six tools, prompts and resource reads. [VS Code](https://code.visualstudio.com/docs/copilot/customization/mcp-servers) uses `servers` in `mcp.json`; [Claude Code](https://code.claude.com/docs/en/mcp) supports local stdio. These are documented setup options, not live certification.
 
 For each release, verify `npm ci --ignore-scripts`, `npm test`, tarball installation, demo, denied reads and [rollback](migration.md). After publication, compare the registry's `gitHead` with the Git tag and run the demo from a fresh npm installation.
