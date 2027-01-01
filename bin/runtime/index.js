@@ -46,7 +46,7 @@ function register(registerTool, policy, roles) {
     reference, ref => flows.status(ref, true));
   tool('search_update', 'Compare active and installed versions with npm latest. Does not install.',
     z.strictObject({}), updates.search, { external: true });
-  tool('update_framework', 'Install the signed version at the configured prefix and refresh existing native integrations.',
+  tool('update_framework', 'Install the approved MCP package at the configured prefix. Reconnect after upgrading.',
     z.strictObject({ approvalId: z.uuid() }), updates.apply, execute);
 }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.0.0
+
+- **Breaking:** use MCP for all catalog access. Node.js 22.12+ and the bundled dependency on the MCP SDK are required. Keep `mcp`, `mcp --runtime FILE` and the independent `review` command.
+- Remove native installation, assistant adapters, the Claude plugin and `install`, `link`, `inject`, `status`, `check-update`, `check-update-if-needed`, `update` and `uninstall`. Follow the [migration guide](https://github.com/alfredo-petri/ai-dev-framework/blob/v2.0.0/docs/migration.md) for cleanup and rollback.
+- Expose all 27 existing IDs as MCP prompts. Initialization instructions explain discovery and loading. Keep the 23 support resources and five default read-only tools.
+- Supervised updates compare the running server, target package and npm. Remove native refresh, repair and integration fields. Reconnect after an approved upgrade.
+
 ## v1.12.1
 
 - Release workflow: wait up to 15 minutes for npm to serve a new version and its tarball before verifying the source commit. Versions 1.10.0 and 1.12.0 needed a manual rerun to create the tag and GitHub Release. No change to the CLI or MCP tools.

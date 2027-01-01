@@ -16,26 +16,29 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci --ignore-scripts --include=optional
+      - run: npm ci --ignore-scripts --omit=optional
       - run: npm test
       - run: npm run demo
-      - name: Install the packed CLI in an empty directory
+      - name: Verify the packed MCP server in an empty directory
         run: |
           archive=$(npm pack --silent)
           target=$(mktemp -d)
-          npm install --ignore-scripts --include=optional --prefix "$target" "$PWD/$archive"
+          npm install --ignore-scripts --omit=optional --prefix "$target" "$PWD/$archive"
           cd "$target"
-          export HOME="$target"
+          export HOME="$target/home"
+          mkdir "$HOME"
           node node_modules/@alfredo-petri/ai-dev-framework/examples/csv.js
-          node_modules/.bin/ai-dev-framework install
-          node_modules/.bin/ai-dev-framework link codex
-          node_modules/.bin/ai-dev-framework uninstall
-  legacy-cli:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-      - run: npm ci --ignore-scripts --omit=optional
-      - run: node --test test/cli.test.js
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const { withClient } = require('@alfredo-petri/ai-dev-framework/examples/client');
+          withClient(async (call, client) => {
+            assert.match(client.getInstructions(), /search_skills/);
+            const { prompts } = await client.listPrompts();
+            assert.equal(prompts.length, 27);
+            for (const { name } of prompts) {
+              const { markdown } = await call('load_skill', { name });
+              assert.equal((await client.getPrompt({ name })).messages[0].content.text, markdown);
+            }
+          }, { command: 'node_modules/.bin/ai-dev-framework', args: ['mcp'] });
+          NODE
+          test -z "$(ls -A "$HOME")"

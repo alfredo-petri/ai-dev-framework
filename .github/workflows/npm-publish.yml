@@ -22,7 +22,7 @@ jobs:
         run: node .github/release.cjs
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: npm ci --ignore-scripts --include=optional
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run demo
       - name: Publish a new version with npm trusted publishing

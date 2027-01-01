@@ -4,7 +4,7 @@
 
 ## First check
 
-Use Node 22.13+ with optional dependencies, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts --include=optional` from this checkout. The CLI examples use `node bin/cli.js` from here. With the published package, use `npx -y @alfredo-petri/ai-dev-framework@1.12.1` instead.
+Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.0.0` instead.
 
 1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. For example, with OpenSSL 3:
 
@@ -90,11 +90,11 @@ After a failed encoding, request a fresh decision for that task. The passed sele
 {"updates":{"prefix":"/absolute/existing/user-owned/prefix","npm":"/absolute/path/to/npm"}}
 ```
 
-Use the intended npm prefix (`npm prefix -g` for an existing global installation). Compare `running`, `global` (package in that prefix), `managed` (native catalog), `latest`, `integrations` and `releaseNotes`. If an upgrade or repair is needed:
+Compare `running`, `global` (package at the configured prefix, or null), `target`, `latest` and `releaseNotes`. A prefix is independent of the npm cache used by `npx`. If `restartRequired` is true, the target is current: reconnect to it instead of reinstalling. If `downgrade` is true, stop. Otherwise, when `available` is true and installation is needed:
 
-1. Call `request_approval` with `{"update":"X.Y.Z"}` using the exact stable candidate. Review and sign as above. The package name, prefix, integrations, installed versions and tarball integrity are part of the request.
-2. Call `update_framework` with `{"approvalId":"<approval UUID>"}`. The runtime rechecks npm and local state, verifies the archive against the approved SHA-512 integrity, installs it with optional dependencies and lifecycle scripts disabled, then checks the installed MCP module. npm resolves transitive dependencies. A native installation is refreshed by the **new** CLI using `update --offline --linked-only`. MCP-only users do not receive a new native installation.
-3. Inspect the result. A successful install does not replace an already running process or rewrite an `npx` pin. Select the returned CLI or adjust the pin and reconnect. Verify the new `running` version. An interrupted update can be partially applied. If `repair` is true, preserve and resolve conflicting files, then request a fresh approval. Unmanaged 1.9.1 installations require [migration](migration.md). Project-specific injected instructions remain under project control.
+1. Call `request_approval` with `{"update":"X.Y.Z"}` using the exact stable candidate. Review and sign as above. The package name, npm executable, prefix, versions and tarball integrity are part of the request.
+2. Call `update_framework` with `{"approvalId":"<approval UUID>"}`. The runtime rechecks npm and the target, verifies the archive against the approved SHA-512 integrity, installs it with lifecycle scripts disabled and checks the installed MCP module. npm resolves transitive dependencies.
+3. Inspect the result. A successful installation does not replace a running process or rewrite an `npx` pin. Select the returned `cli` with the same server arguments or adjust the pin, reconnect and verify `running`. An interrupted update can be partially applied. Inspect the reported phase and target before requesting a fresh approval.
 
 ## State and trust boundary
 

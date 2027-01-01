@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { withClient } = require('../examples/client');
 const { plan, demo, review, encode, rows } = require('../examples/csv');
-const { SKILL_WRAPPERS } = require('../bin/cli');
+const { SKILL_WRAPPERS } = require('../bin/catalog');
 const { spawnSync } = require('node:child_process');
 
 test('an incompatible client receives a supported counterproposal and disconnects without running tools', () => {
@@ -25,13 +25,20 @@ test('real stdio client discovers only read-only tools and loads every packaged 
     assert.deepEqual(tools.map(t => t.name).sort(),
       ['get_skill_details', 'load_skill', 'plan_change', 'review_handoff', 'search_skills']);
     assert(tools.every(t => t.annotations.readOnlyHint));
+    assert.match(client.getInstructions(), /search_skills.*load_skill.*get_skill_details/);
+    const { prompts } = await client.listPrompts();
     const { matches } = await call('search_skills', {});
     assert.equal(matches.length, 27);
     assert.deepEqual(matches.map(m => m.name), SKILL_WRAPPERS.map(e => e.name));
+    assert.deepEqual(prompts.map(p => [p.name, p.description]), matches.map(m => [m.name, m.description]));
     for (const item of matches) {
       assert.equal(item.markdown, undefined);
-      assert((await call('load_skill', { name: item.name })).markdown.trim());
+      const { markdown } = await call('load_skill', { name: item.name });
+      const { messages } = await client.getPrompt({ name: item.name });
+      assert(markdown.trim());
+      assert.deepEqual(messages, [{ role: 'user', content: { type: 'text', text: markdown } }]);
     }
+    await assert.rejects(client.getPrompt({ name: '../package.json' }));
     assert.deepEqual(await call('search_skills', { query: 'unmatchedxyz' }), { matches: [] });
     await assert.rejects(call('load_skill', { name: '../package.json' }));
     await assert.rejects(call('load_skill', { name: 'ai-df-missing' }), /Unknown catalog/);

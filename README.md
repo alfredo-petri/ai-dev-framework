@@ -4,14 +4,16 @@
 
 Find the right engineering skill for a change, divide work across clear file boundaries, and check the evidence before a human integrates it.
 
-The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 catalog entries and five read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, OpenCode delegation and framework updates. Without it, the server does not launch workers, modify your repository or contact a model provider.
+The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 prompts, 23 reference documents and five read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, OpenCode delegation and framework updates. Without it, the server does not launch workers, modify your repository or contact a model provider.
+
+**Upgrading from 1.x?** Version 2 requires Node.js 22.12+ and an MCP client. See [migration and rollback](docs/migration.md) before switching.
 
 ## Try a change that fails review
 
-From this checkout, with **Node.js 22.12+** and npm (native CLI only: Node.js 18+):
+From this checkout, with **Node.js 22.12+** and npm:
 
 ```sh
-npm ci --ignore-scripts --include=optional
+npm ci --ignore-scripts
 npm run demo
 ```
 
@@ -19,20 +21,41 @@ The [CSV example](examples/csv.js) starts a real stdio client and server. A prop
 
 ## Connect an MCP client
 
-With Node.js 22.12+ and npm, use the [versioned npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framework/v/1.12.1) directly. Example for stdio clients using `mcpServers`:
+Use the [npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framework) over stdio. Pin a published version in the client. Example for clients using `mcpServers`:
 
 ```json
 {
   "mcpServers": {
     "ai-dev-framework": {
       "command": "npx",
-      "args": ["-y", "@alfredo-petri/ai-dev-framework@1.12.1", "mcp"]
+      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.0.0", "mcp"]
     }
   }
 }
 ```
 
-The first run downloads the package. No `install` or `link` command is required for MCP. For offline use, run `npm install --save-exact --include=optional @alfredo-petri/ai-dev-framework@1.12.1` first, then configure the client to run `node` with the absolute path to `node_modules/@alfredo-petri/ai-dev-framework/bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
+The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.0.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
+
+For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the project's `opencode.json`, merging it with existing settings:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "adf": {
+        "type": "local",
+        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.0.0", "mcp"]
+      }
+    }
+  }
+}
+```
+
+### Choose a procedure
+
+The server sends discovery instructions at initialization. Each of the 17 skills, five agents and five subagents has an MCP prompt with its [catalog ID](bin/catalog.js). Select `ai-df-skill-write-tests` to load its full guidance. Shortcut visibility and spelling depend on the client: OpenCode uses `/adf:ai-df-skill-write-tests` for the server above. A prompt supplies text; it grants no permissions.
+
+If the client only exposes tools, ask it to find a procedure and read the matching document:
 
 - **`search_skills`** — Send `{"query":"risk matrix"}` or `{}` to discover matching names, families and descriptions.
 - **`load_skill`** — Request `{"name":"ai-df-skill-build-risk-matrix"}` to read one document by ID.
@@ -44,7 +67,7 @@ See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. 
 
 ## Run a supervised workflow
 
-On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@1.12.1 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
+On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.0.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
 
 | Goal | Additional MCP tools |
 |---|---|
@@ -53,19 +76,9 @@ On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent
 | Authorize and verify an action | `request_approval`, `run_command`, `dispatch_subagent`, `validate_handoff` |
 | Keep the framework current | `search_update`, `update_framework` |
 
-The runtime returns proposed changes for human integration. The update tools distinguish the running process, installed package and managed catalog. They do not rewrite a client's pinned command. The OpenCode adapter is tested against a protocol fixture, not yet against a live model.
+The runtime returns proposed changes for human integration. Update tools compare the running version, the package at the operator's prefix and npm. They do not rewrite a client's pinned command. The OpenCode delegation adapter is tested against a protocol fixture, not yet against a live model.
 
-## Native CLI integrations
-
-The CLI can still write local instructions for Claude Code, Codex, Copilot, Gemini, OpenCode and Antigravity. Use only the integrations you want. For a clean, disposable home:
-
-```sh
-node bin/cli.js install
-node bin/cli.js link codex
-node bin/cli.js status
-```
-
-### Available commands · Comandos disponíveis
+### Server and operator commands
 
 | Command | Purpose |
 | --- | --- |
@@ -73,25 +86,17 @@ node bin/cli.js status
 | `mcp --runtime FILE` | Enable the [policy-bound runtime](docs/runtime.md) |
 | `review FILE ID [approve\|reject\|revoke] [SIGNATURE]` | Export a decision or verify and import its detached signature |
 | `review FILE metrics` | Print local daily aggregates |
-| `install` / `install --backup-legacy` | Install the catalog or preserve an unmanaged 1.9.1 home before migration |
-| `link <agent>` / `inject <ide>` | Write native skills or project instructions |
-| `status` / `check-update` | Inspect local state or check npm |
-| `update` / `update --offline` | Update globally or reapply installed files |
-| `update --offline --linked-only` | Refresh the catalog and previously linked global integrations |
-| `uninstall` | Remove unmodified managed global files |
-
-Read [migration and rollback](docs/migration.md) before upgrading a previous install. See the [complete CLI and slash-command reference in Portuguese](docs/cli.pt-BR.md).
 
 ## Evidence
 
 - [Architecture and distribution decisions](docs/workflows.md) · [Comparison and measurements](docs/comparison.md)
 - [Seven-project benchmark](docs/research/adf-3/benchmark.md) · [CSV walkthrough](docs/research/adf-3/reproduction.md) · [Design alternatives](docs/research/adf-3/decisions.md)
-- [MCP integration tests](test/mcp.test.js) · [CLI isolation tests](test/cli.test.js) · [Package CI](.github/workflows/quality.yml)
+- [MCP integration tests](https://github.com/alfredo-petri/ai-dev-framework/blob/master/test/mcp.test.js) · [Package CI](https://github.com/alfredo-petri/ai-dev-framework/actions/workflows/quality.yml)
 - `npm test` runs isolated tests. `npm run benchmark` measures local client/server exchanges without a model.
 
 ## CI and releases
 
-PR checks cover the native CLI on Node 18 and the full catalog, SDK and packaged demo on Node 22.12 and 24. The [release workflow](.github/workflows/npm-publish.yml) runs only on `master` for a matching `chore(release): vX.Y.Z` commit. It uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions OIDC and verifies the changelog, then waits up to 15 minutes for npm to serve the package and checks its source commit before completing a tag and GitHub Release. On a partial failure, inspect the registry and rerun the original job. Stop on conflicting provenance. Never repoint a tag or reuse a version; pin the previous good package while preparing a correction.
+PR checks cover the catalog, prompts, SDK, runtime and packaged demo on Node 22.12 and 24. The [release workflow](https://github.com/alfredo-petri/ai-dev-framework/actions/workflows/npm-publish.yml) runs only on `master` for a matching `chore(release): vX.Y.Z` commit. It uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions OIDC and verifies the changelog, then waits up to 15 minutes for npm to serve the package and checks its source commit before completing a tag and GitHub Release. On a partial failure, inspect the registry and rerun the original job. Stop on conflicting provenance. Never repoint a tag or reuse a version; pin the previous good package while preparing a correction.
 
 ## License
 

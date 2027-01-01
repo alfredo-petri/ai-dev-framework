@@ -53,8 +53,8 @@ Descreva em uma frase o que deve ser feito ou corrigido.
 ```
 
 Exemplos válidos:
-- `detect copilot CLI via binary name instead of github-copilot-cli`
-- `add inject command for IDE project and global config`
+- `reject stale approvals after a policy change`
+- `expose catalog entries as MCP prompts`
 
 Se o título for vago, perguntar: *"O que exatamente está errado / deve ser adicionado?"*
 
@@ -74,7 +74,7 @@ Follow-up se superficial: *"Qual o impacto atual? O que acontece hoje que não d
 **Campo 4 — Contexto**
 
 ```
-Quais arquivos, skills, agents, comandos CLI ou comportamentos do framework
+Quais arquivos, skills, agentes, ferramentas MCP ou comportamentos do framework
 estão envolvidos?
 ```
 

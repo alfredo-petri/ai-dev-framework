@@ -1,8 +1,39 @@
-# Catalog compatibility and recovery
+# Moving from 1.x to the MCP-only server
 
-The CLI and MCP server use the same [catalog](../bin/cli.js). The 27 existing public names stay stable: five `ai-df-agent-*` workflows, five `ai-df-subagent-*` roles and seventeen `ai-df-skill-*` procedures. No ID was removed or renamed. `search_skills` with `{}` lists the canonical inventory. Native adapters now render each procedure into `SKILL.md` with a name, description and the full body. The agent may need additional project context or templates. A search hit is not automatic activation or permission to run a command.
+1. Save your client configuration, project instructions and any personalized catalog files. Stop active workflows before changing versions. Use Node.js 22.12+ (22.13+ recommended for SQLite).
+2. Replace the server command with the [pinned stdio configuration](../README.md#connect-an-mcp-client). The SDK is required and installs with the package. Keep the policy outside the project if you use `mcp --runtime FILE`. Reconnect.
+3. Check the server version and `search_skills` with `{}`. Expect 27 entries, five default tools and 23 support resources. Compare the `ai-df-skill-write-tests` prompt with `load_skill` for that ID. Client menus may prefix, rename or hide prompts. A search hit never grants permission to execute.
+4. If you only used MCP, you are done. Otherwise disable the old Claude plugin in the client and review the cleanup instructions below. Version 2 does not scan or remove old installations.
 
-The [support inventory](../bin/mcp.js) keeps all 11 templates, four textual tool guides, the four directory indexes, base agent, constitution, agent guide and registry as read-only resources. Legacy relative paths map to `adf://catalog/<path>` for these 23 files. Native installs keep those paths under the framework home. Nothing was merged or retired. [Selection fixtures](../test/catalog.test.js) exercise exact, unrelated and ambiguous searches for each callable family and recovery for missing material in all five directories. They measure catalog resolution, not whether a model follows a skill.
+## Mapping old commands
+
+| 1.x | 2.0 |
+| --- | --- |
+| `install`, `link`, `inject` | Configure the MCP server in the client. No assistant files are needed. |
+| `/ai-df-*` | Use the same ID without `/` in `prompts/get`, or call `load_skill`. |
+| `status` | Check the connection, server version and `tools/list` in the client. |
+| `check-update`, `check-update-if-needed`, `update` | Use [supervised maintenance](runtime.md#framework-updates) or change the client's package pin and reconnect. |
+| `uninstall` | Disconnect the server, remove its client entry and follow the legacy cleanup below if needed. |
+
+Update consumers should read `running`, `global`, `target`, `latest` and `restartRequired`. The fields `managed`, `integrations`, `refreshNative`, `refreshedNative` and `repair` are gone. Request fresh approval for pending upgrades after switching versions.
+
+## Existing managed installations
+
+Back up `~/.ai-dev-framework` and generated client files first. If the home has a `.managed.json` manifest, use the pinned **1.x** cleanup command:
+
+```sh
+npx -y @alfredo-petri/ai-dev-framework@1.12.0 uninstall
+```
+
+It removes unchanged managed files. A `Preserved unmanaged or edited file` message can produce exit code 1 even when other files were removed. Inspect every reported path, keep personal content and move any duplicate commands to your backup. Check project-specific `inject` changes separately against version control. Do not recursively delete an assistant's settings directory.
+
+**Without a manifest (including 1.9.1):** do not run the old destructive uninstaller. Back up the framework home and client settings. Inspect each generated `ai-df-*` entry and instruction block. Move only confirmed generated entries to the backup; move a symlink itself, never its destination. Keep unrelated files. Remove references to the old home only after confirming the MCP connection.
+
+**Rollback:** stop the server and restore the previous client configuration and known-good pinned version. Restore only the files you moved, comparing against subsequent edits. Keep backups until discovery and any supervised checks have been verified.
+
+## Catalog compatibility
+
+All [27 IDs](../bin/catalog.js) remain stable. The [support inventory](../bin/mcp.js) maps 11 templates, four tool guides, four indexes, the base agent, constitution, agent guide and registry to `adf://catalog/<path>`. Read them with `resources/read` or request linked text with `get_skill_details`.
 
 | Intent | Start with | Do not activate when |
 | --- | --- | --- |
@@ -10,13 +41,3 @@ The [support inventory](../bin/mcp.js) keeps all 11 templates, four textual tool
 | Map an existing contract | `ai-df-subagent-scope-mapper` | The user only wants a general explanation |
 | Identify quote and filter regressions | `ai-df-skill-build-risk-matrix` | There is no test target |
 | Ambiguous change | `ai-df-skill-classify-change` and ask for clarification | Do not assume a request to implement |
-
-## From 1.9.1
-
-1. For MCP alone, use the stdio entry point. It reads the package directly and does not require changes in your home directory.
-2. For native adapters, first preserve existing client settings and project instructions. Run the **new** CLI's `install --backup-legacy` to move an unmanaged 1.9.1 framework home intact to a new sibling backup and install the new catalog. Save the displayed path. This does not migrate other versions, symlinked homes or client configuration.
-3. Compare your backup with the new home. Reapply deliberate edits separately. Link one client at a time. Previously generated links and unrelated files can conflict. Inspect the reported file, move the conflicting entry itself to your backup if appropriate, then rerun `link <agent>`. Do not delete the destination of a symbolic link. Inspect any older managed block before moving it out of an assistant's instruction file.
-4. After interruption, retry `install`. `update --offline` reapplies the current package and relinks detected integrations. It does not fetch from npm. Resolve reported conflicts before considering the upgrade complete.
-5. For rollback, close clients, run the new CLI's `uninstall`, preserve any residual directory separately and restore the `original` backup at the old path. Restore saved client settings and the previously pinned executable. Project-specific `inject` changes remain under project control: review and revert their diff separately.
-
-The local manifest records generated file fingerprints. Unmanaged files, edited files, unrelated siblings and symlinks are not recursively removed. The manifest is not an authorization service. Keep backups until you verify the integration. Native model behavior and UI discovery differ across clients; file generation tests do not certify them.

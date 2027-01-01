@@ -4,7 +4,7 @@
 
 ## Quando usar
 
-Invocar via `/ai-df-skill-create-workflow` ou quando o usuário pedir para criar um novo workflow, slash command composto, ou automação de processo (setup, feature, deploy, auditoria, documentação, gestão) que precise orquestrar rules e skills próprias.
+Invocar pelo prompt MCP `ai-df-skill-create-workflow` ou quando o usuário pedir para criar um novo workflow, comando composto ou automação de processo (setup, feature, deploy, auditoria, documentação, gestão) que precise orquestrar rules e skills próprias.
 
 Pré-requisito: pasta `.context/workflows/` no projeto alvo (criar se não existir).
 
