@@ -215,7 +215,7 @@ test('nonzero results, timeouts and cancellation are never successful evidence',
   });
 });
 
-test('signed upgrade uses an exact verified archive, refreshes linked skills and preserves edits', async t => {
+test('signed upgrade verifies the exact package, detects target drift and requires reconnection', async t => {
   const f = fixture(t);
   const prefix = path.join(f.home, 'prefix');
   fs.mkdirSync(prefix);
@@ -224,17 +224,13 @@ test('signed upgrade uses an exact verified archive, refreshes linked skills and
   f.save();
   const pkg = path.join(f.home, 'package');
   fs.mkdirSync(path.join(pkg, 'bin'), { recursive: true });
-  for (const name of ['bin/cli.js', 'bin/managed.js', 'skills', 'tools', 'templates', 'agents', 'sub-agents',
-    'agents.md', 'constitution.md', 'components-registry.md']) {
-    fs.cpSync(path.join(__dirname, '..', name), path.join(pkg, name), { recursive: true });
-  }
+  fs.copyFileSync(cli, path.join(pkg, 'bin/cli.js'));
   fs.writeFileSync(path.join(pkg, 'bin/mcp.js'), 'module.exports = {};');
   const name = require('../package.json').name;
   const metadata = path.join(f.home, 'latest.json');
   const archive = path.join(f.home, 'adf.tgz');
   function pack(version) {
     fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name, version }));
-    fs.writeFileSync(path.join(pkg, 'skills/update.md'), `upgrade fixture ${version}`);
     execFileSync('tar', ['-czf', archive, 'package'], { cwd: f.home });
     const integrity = 'sha512-' + createHash('sha512').update(fs.readFileSync(archive)).digest('base64');
     fs.writeFileSync(metadata, JSON.stringify({ name, version, dist: { integrity } }));
@@ -247,18 +243,15 @@ test('signed upgrade uses an exact verified archive, refreshes linked skills and
       if (!fs.existsSync('latest.json')) return new Response('', {status:503});
       return new Response(fs.readFileSync(url.endsWith('/latest') ? 'latest.json' : 'adf.tgz'));
     };`);
-  const local = { env: f.env, cwd: f.home, stdio: 'pipe' };
-  execFileSync(process.execPath, [cli, 'install'], local);
-  execFileSync(process.execPath, [cli, 'link', 'codex'], local);
-  fs.mkdirSync(path.join(f.home, '.claude'));
-  const wrapper = path.join(f.home, '.codex/skills/ai-df-skill-update/SKILL.md');
   await f.connect(async call => {
     await assert.rejects(call('search_update', {}), /unavailable/);
     pack('1.0.0');
     await assert.rejects(call('request_approval', { update: '1.0.0' }), /downgrade/);
     pack('9.0.0');
     const info = await call('search_update', {});
-    assert(info.available && info.refreshNative && info.latest === '9.0.0');
+    assert(info.available && info.latest === '9.0.0');
+    assert.equal(info.target, prefix);
+    assert.equal(info.running, require('../package.json').version);
     const stale = await call('request_approval', { update: info.latest });
     const apply = ({ approvalId }) => call('update_framework', { approvalId });
     await assert.rejects(apply(stale), /Signed/);
@@ -277,25 +270,18 @@ test('signed upgrade uses an exact verified archive, refreshes linked skills and
     assert.equal(result.state, 'passed', JSON.stringify(result));
     assert.equal(result.installed, '9.0.2');
     assert.equal(result.restartRequired, true);
-    assert.deepEqual(result.integrations, ['codex']);
-    assert.deepEqual(fs.readdirSync(path.join(f.home, '.claude')), []);
+    assert.match(result.next, /reconnect/);
+    assert(fs.existsSync(result.cli));
     assert.deepEqual(await apply(selected), result);
-    assert.match(fs.readFileSync(wrapper, 'utf8'), /upgrade fixture 9\.0\.2/);
     const next = await call('search_update', {});
-    assert.equal(next.managed, '9.0.2');
+    assert(next.restartRequired);
     assert.equal(next.global, '9.0.2');
-    fs.writeFileSync(wrapper, 'personal edits');
+    assert.equal((await call('request_approval', { update: '9.0.2' })).state, 'installed');
     pack('9.0.3');
     const conflict = await call('request_approval', { update: '9.0.3' });
     f.decide(conflict.approvalId);
-    assert.equal((await apply(conflict)).phase, 'refresh');
-    assert.equal(fs.readFileSync(wrapper, 'utf8'), 'personal edits');
-    assert.equal((await call('search_update', {})).repair, true);
-    fs.renameSync(wrapper, wrapper + '.backup');
-    const repair = await call('request_approval', { update: '9.0.3' });
-    f.decide(repair.approvalId);
-    assert.equal((await apply(repair)).state, 'passed');
-    assert.match(fs.readFileSync(wrapper, 'utf8'), /upgrade fixture 9\.0\.3/);
-    assert.equal((await call('search_update', {})).repair, false);
+    fs.writeFileSync(path.resolve(result.cli, '../../package.json'), JSON.stringify({ name, version: '9.0.4' }));
+    await assert.rejects(apply(conflict), /changed/);
+    assert.equal((await call('search_update', {})).downgrade, true);
   }, ['--require', registry]);
 });

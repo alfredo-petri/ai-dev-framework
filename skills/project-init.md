@@ -17,8 +17,7 @@ Antes de perguntar, coletar automaticamente:
 1. Ler `package.json`: extrair `name`, `description`, dependências principais
 2. Verificar outros manifestos: `pyproject.toml`, `go.mod`, `Cargo.toml`, `pubspec.yaml`, `pom.xml`
 3. Verificar arquivos existentes: `AGENTS.md`, `constitution.md`, `components-registry.md`, `aicontext/`
-4. Detectar AI tools: `.claude/`, `.codex`, `.github/copilot-instructions.md`, `.cursor/`, `.windsurf/`
-5. Detectar framework a partir de dependências (next, react, vue, svelte, express, fastapi, django, etc.)
+4. Detectar framework a partir de dependências (next, react, vue, svelte, express, fastapi, django, etc.)
 
 Para cada arquivo/pasta já existente: informar ao usuário e perguntar se deve sobrescrever ou pular.
 
@@ -480,9 +479,6 @@ Apresentar resumo completo do que será gerado:
   ✓ aicontext/README.md    índice dos contextos de domínio
   ✓ aicontext/<mod>.md     N arquivos de módulo
 
-Bridges para AI tools detectados:
-  ✓ [lista de tools detectados com ação correspondente]
-
 ━━ Preview da constitution.md ━━━━━━━━━━━━━━━━━━━━━
 
 [listar seções que serão preenchidas vs. marcadas [a definir]]
@@ -496,7 +492,7 @@ Confirma? (s/n — ou "editar" para ajustar alguma resposta)
 
 ### Etapa 7 — Geração dos arquivos
 
-Usando as respostas coletadas, preencher todos os templates com conteúdo real:
+Consultar os recursos MCP `adf://catalog/templates/agents-template.md`, `adf://catalog/templates/constitution-template.md`, `adf://catalog/templates/components-registry-template.md` e `adf://catalog/templates/aicontext-index-template.md`. Usando as respostas coletadas, preencher os templates com conteúdo real:
 
 **`constitution.md`** — preencher TODAS as seções com as respostas reais:
 - I. Finalidade: Q1 + Q2 + Q2b
@@ -511,9 +507,9 @@ Usando as respostas coletadas, preencher todos os templates com conteúdo real:
 
 Para cada seção: se pergunta foi pulada ou respondida com "não definido", usar placeholder `[a definir — completar após primeiras decisões do projeto]`.
 
-Adicionar racional (`**Racional**: ...`) em cada seção quando o conteúdo for específico o suficiente para justificar. Seguir o padrão do exemplo `constitution.md` da dndicas: explicar o *porquê* de cada regra.
+Adicionar racional (`**Racional**: ...`) em cada seção quando o conteúdo for específico o suficiente para justificar: explicar o *porquê* de cada regra.
 
-**`AGENTS.md`** — preencher stack, domínio, módulos, AI tools detectados.
+**`AGENTS.md`** — preencher stack, domínio e módulos.
 
 **`components-registry.md`** — tabela vazia com estrutura.
 
@@ -534,28 +530,6 @@ Adicionar racional (`**Racional**: ...`) em cada seção quando o conteúdo for 
 
 ---
 
-### Etapa 8 — Bridges para AI tools
-
-*(sem sobrescrever conteúdo existente)*
-
-**Claude Code** (`.claude/` presente):
-- Se não existe `CLAUDE.md` na raiz: criar com `@AGENTS.md`
-- Se existe: verificar se já tem referência — se não, informar ao usuário
-
-**Codex CLI** (binário `codex` ou `.codex` presente):
-- Nenhuma ação — Codex lê `AGENTS.md` na raiz nativamente
-
-**Copilot** (`.github/` presente):
-- Criar/atualizar `.github/copilot-instructions.md` com referência ao `AGENTS.md`
-
-**Cursor** (`.cursor/rules/` presente):
-- Criar/atualizar `.cursor/rules/agents.mdc` com referência ao `AGENTS.md`
-
-**Windsurf** (`.windsurf/rules/` presente):
-- Criar/atualizar `.windsurf/rules/agents.md` com referência ao `AGENTS.md`
-
----
-
 ## Saída esperada
 
 ```
@@ -565,18 +539,10 @@ Adicionar racional (`**Racional**: ...`) em cada seção quando o conteúdo for 
 ✓ aicontext/README.md criado
 ✓ aicontext/<modulo>.md criado (N módulos)
 
-Bridges:
-  ✓ CLAUDE.md → @AGENTS.md
-  [outros detectados]
-
 Próximos passos:
   - Revisar constitution.md e completar seções [a definir]
   - Adicionar componentes existentes em components-registry.md
   - Alimentar aicontext/ após cada feature (skill document-aicontext)
-  - Design intelligence (161 palettes, 67 estilos, guidelines por stack) — instalar para todos os agents detectados:
-    ```bash
-    for agent in claude codex copilot cursor windsurf gemini; do npx uipro-cli init --ai $agent; done
-    ```
 ```
 
 ---
@@ -584,6 +550,7 @@ Próximos passos:
 ## Regras
 
 - Nunca sobrescrever arquivo existente sem confirmação explícita
+- Limitar a geração aos documentos do projeto aprovados; não alterar a configuração dos assistentes
 - Perguntas com sugestões: usuário pode escolher uma, combinar várias, ou descrever livremente
 - Criar arquivos em `aicontext/` apenas para módulos citados — sem arquivos genéricos vazios
 - Confirmar resumo antes de gerar qualquer arquivo

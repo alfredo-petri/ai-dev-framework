@@ -4,7 +4,7 @@
 
 ## Quando usar
 
-Invocar via `/ai-df-skill-create-flowchart` ou quando o usuário pedir para criar/adicionar fluxograma, diagrama de arquitetura, sequência, ERD, class diagram, Gantt ou fluxo de processo usando Mermaid.
+Invocar pelo prompt MCP `ai-df-skill-create-flowchart` ou quando o usuário pedir para criar/adicionar fluxograma, diagrama de arquitetura, sequência, ERD, class diagram, Gantt ou fluxo de processo usando Mermaid.
 
 ## Procedimento
 

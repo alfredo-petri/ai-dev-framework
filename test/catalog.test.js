@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { SKILL_WRAPPERS } = require('../bin/cli');
+const { SKILL_WRAPPERS } = require('../bin/catalog');
 const { loadEntry, support } = require('../bin/mcp');
 const { withClient } = require('../examples/client');
 
@@ -32,7 +32,7 @@ test('selection fixtures distinguish exact hits, ambiguous queries and unrelated
       assert.deepEqual(await search('weather forecast'), []);
     }
     const { resources } = await client.listResources();
-    assert.equal(resources.length, support.length);
+    assert.equal(resources.length, 23);
     for (const { uri } of resources) {
       const { contents } = await client.readResource({ uri });
       assert(contents[0].text.trim());
@@ -60,7 +60,7 @@ test('one details call returns the original skill, linked support text and both 
     assert(!issue.sections.some(s => s.title === 'Objetivo'), 'ignore sample issue headings inside code fences');
     const update = await call('get_skill_details', { name: 'update' });
     assert.deepEqual(update.references.map(e => e.name), ['ai-df-skill-search-update']);
-    assert.deepEqual(update.resources.map(r => r.file), ['tools/run-command.md']);
+    assert.deepEqual(update.resources, []);
   }));
 
 test('details resolve the complete catalog by public ID and short name, never arbitrary paths', () =>

@@ -1,7 +1,7 @@
 {
   "name": "@alfredo-petri/ai-dev-framework",
-  "version": "1.12.1",
-  "description": "Portable engineering skills, workflow planning and handoff checks over MCP or the CLI",
+  "version": "2.0.0",
+  "description": "Local MCP server for engineering skills, workflow planning and supervised execution",
   "scripts": {
     "test": "node --test test/*.test.js",
     "demo": "node examples/csv.js",
@@ -13,7 +13,6 @@
   "files": [
     "bin/",
     "docs/mark.svg",
-    "docs/cli.pt-BR.md",
     "docs/workflows.md",
     "docs/runtime.md",
     "docs/migration.md",
@@ -25,11 +24,9 @@
     "skills/",
     "tools/",
     "templates/",
-    ".claude-plugin/",
     "constitution.md",
     "agents.md",
     "components-registry.md",
-    "skill.json",
     "CHANGELOG.md",
     "README.md"
   ],
@@ -37,28 +34,23 @@
     "ai",
     "agents",
     "framework",
-    "claude",
-    "codex",
-    "copilot",
-    "gemini",
+    "mcp",
+    "model-context-protocol",
     "opencode",
-    "antigravity",
     "llm",
     "ai-agents",
     "development-framework"
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=18"
+    "node": ">=22.12.0"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alfredo-petri/ai-dev-framework.git"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "4.6.7"
-  },
-  "optionalDependencies": {
-    "@modelcontextprotocol/sdk": "1.32.3"
   }
 }

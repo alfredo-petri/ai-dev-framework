@@ -64,60 +64,7 @@ print("C4: FAIL — line 3 differs; C5 retest: PASS — exact bytes")
 
 ## Baseline CLI observation
 
-Prerequisites: a local ADF checkout at `b8a108d153a7067eac866430ded77545b03d2e36`, Node.js ≥18, Python 3, and a filesystem that supports symlinks. This reads the first-party baseline and uses a disposable home and project; no real client, global install, or online update is needed. Run from the baseline checkout.
-
-```python
-from pathlib import Path
-import shutil
-import subprocess
-import tempfile
-
-cli = Path("bin/cli.js").resolve(strict=True)
-node = shutil.which("node")
-assert node is not None
-name = "ai-df-skill-read-project-context"
-with tempfile.TemporaryDirectory(prefix="adf3-base-") as folder:
-    root = Path(folder)
-    home, project = root / "home", root / "project"
-    (home / ".config/opencode").mkdir(parents=True)
-    project.mkdir()
-    env = {
-        "HOME": str(home),
-        "XDG_CONFIG_HOME": str(home / ".config"),
-        "PATH": "/usr/bin:/bin",
-        "NO_COLOR": "1",
-    }
-
-    def run(*args):
-        return subprocess.check_output(
-            [node, str(cli), *args], cwd=project, env=env, text=True
-        )
-
-    run("install")
-    run("link", "opencode")
-    run("link", "codex")
-    canonical = home / ".agents/skills" / name / "SKILL.md"
-    links = [home / suffix / name for suffix in (
-        ".config/opencode/skills", ".codex/skills"
-    )]
-    assert len(list((home / ".agents/skills").glob("*/SKILL.md"))) == 27
-    assert all(link.is_symlink() and link.resolve() == canonical.parent for link in links)
-
-    rule = project / ".cursor/rules/ai-dev-framework.mdc"
-    rule.parent.mkdir(parents=True)
-    rule.write_text("fixture-only note\n", encoding="utf-8")
-    run("inject", "cursor")
-    assert "fixture-only note" not in rule.read_text(encoding="utf-8")
-    assert "Installed: v1.9.1" in run("check-update", "--offline")
-
-    canonical.unlink()
-    assert "Update complete (offline)" in run("update", "--offline")
-    assert canonical.is_file()
-    run("uninstall")
-    assert not canonical.exists() and all(not link.is_symlink() for link in links)
-    assert not (home / ".ai-dev-framework").exists() and rule.is_file()
-    print("27 wrappers; two sampled symlinks; offline repair; project rule remains")
-```
+Use the [archived baseline script and prerequisites](https://github.com/alfredo-petri/ai-dev-framework/blob/a7ae07dc023688727b213571581ec1f3ce954050/docs/research/adf-3/reproduction.md#baseline-cli-observation) only at baseline revision `b8a108d153a7067eac866430ded77545b03d2e36`, in a disposable directory. For current upgrades see [migration](../../migration.md).
 
 **Observed (B-O):** Linux x86_64, Node `v27.0.0-alpha.0.1.1`, Python 3.14.4: 27 canonical wrappers; both sampled links resolved to the canonical skill; Cursor injection replaced the fixture note; offline check reported v1.9.1; offline reapply recreated the deleted wrapper; CLI uninstall removed the sampled links, wrapper, and framework home but left the generated project rule. The scratch directory was then removed. Client loading, workflow approval, online update and other platforms remain **Not verified**. The [baseline feature workflow](benchmark.md#evidence-index) maps C1–C3 to contract and explicit approval instructions and calls for testing and review at C4–C5; those instructions were inspected, not run.
 
