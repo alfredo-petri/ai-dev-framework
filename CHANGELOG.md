@@ -2,8 +2,6 @@
 
 ## v2.2.0
 
-## v2.2.0
-
 - Add the read-only `recommend_skills` tool. Send a request in English or Portuguese, with optional context and technologies, to get ordered catalog entries with reasons and missing signals. Ambiguous or contradictory requests return a question; unrelated requests return no match. `search_skills` and all 27 IDs are unchanged. The default server now has six tools, 19 with the supervised runtime.
 - Add a standalone offline reviewer for signed approvals, refusals and revocations. Inspect the exported decision in a terminal and confirm the exact action before generating a detached signature. The MCP server still receives only the public key.
 - Diagnose interrupted 1.x updates without retrying native refresh. Add a read-only migration check for explicitly authorized legacy locations and a manual recovery path for edited, linked or uncertain files.
