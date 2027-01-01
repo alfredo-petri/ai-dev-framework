@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { generateKeyPairSync, sign, createHash } = require('node:crypto');
 const { withClient } = require('../examples/client');
 const { plan, rows, encode } = require('../examples/csv');
@@ -49,6 +49,109 @@ function fixture(t) {
 function single(check = 'pass') {
   return { ...plan, tasks: [{ ...plan.tasks[0], check }] };
 }
+
+test('offline reviewer confirms exact bytes; cancellation, wrong key, replay and revocation stay separate',
+  { skip: process.platform !== 'linux' }, async t => {
+    const f = fixture(t);
+    const device = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adf-reviewer-')));
+    t.after(() => fs.rmSync(device, { recursive: true, force: true }));
+    const file = path.join(device, 'decision.json');
+    const key = path.join(device, '.adf-reviewer/reviewer.pem');
+    function terminal(arg, input = '') {
+      // A pseudo-terminal on Linux exercises the actual reviewer entry point.
+      const r = spawnSync('script', ['-qec', '"$NODE" "$REVIEWER" "$ARG"', '/dev/null'], {
+        cwd: device, timeout: 10000, encoding: 'utf8', input: input + '\n',
+        env: { HOME: device, USERPROFILE: device, PATH: process.env.PATH, NODE: process.execPath,
+          REVIEWER: require.resolve('../examples/reviewer'), ARG: arg, TERM: 'dumb' },
+      });
+      assert.ifError(r.error);
+      assert.doesNotMatch(r.stdout, /BEGIN PRIVATE KEY/);
+      return r;
+    }
+    assert.equal(terminal('init').status, 0);
+    assert.equal(fs.statSync(key).mode & 0o077, 0);
+    assert.notEqual(terminal('init').status, 0);
+    f.config.approver = fs.readFileSync(path.join(device, '.adf-reviewer/reviewer.pub'), 'utf8');
+    f.save();
+    const signDecision = (id, decision, cancel = false, update = false) => {
+      const bytes = f.review(id, decision);
+      fs.writeFileSync(file, bytes);
+      const token = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+      const result = terminal(file, cancel ? '' : `${decision} ${token}`);
+      if (update) {
+        assert.match(result.stdout, /update_framework/);
+        assert.match(result.stdout, /Destination: .*prefix/);
+        assert.match(result.stdout, /Integrity: "sha512-/);
+      } else {
+        assert.match(result.stdout, /run_command/);
+        assert.match(result.stdout, /csv-v2/);
+        assert.match(result.stdout, /select\.js/);
+      }
+      assert.match(result.stdout, /Previous attempt/);
+      if (cancel) {
+        assert.match(result.stdout, /Cancelled/);
+        assert.ok(!fs.existsSync(file + '.sig'));
+        return;
+      }
+      assert.equal(result.status, 0, result.stdout);
+      assert.match(result.stdout, /Import/);
+      const sig = fs.readFileSync(file + '.sig');
+      fs.unlinkSync(file + '.sig');
+      const transfer = path.join(f.home, `${decision}.sig`);
+      fs.writeFileSync(transfer, sig);
+      return transfer;
+    };
+    const ref = await f.connect(async call => {
+      const { id } = await call('create_workflow', single());
+      const ref = { id, task: 'select' };
+      const first = (await call('request_approval', ref)).approvalId;
+      signDecision(first, 'approve', true);
+      await assert.rejects(call('run_command', ref));
+      const altered = JSON.parse(f.review(first, 'approve'));
+      altered.request.action.plan.revision = 'different';
+      altered.request.action.files = [];
+      const changed = JSON.stringify(altered, null, 2) + '\n';
+      fs.writeFileSync(file, changed);
+      const token = createHash('sha256').update(changed).digest('hex').slice(0, 12);
+      assert.equal(terminal(file, `approve ${token}`).status, 0);
+      assert.throws(() => f.review(first, 'approve', file + '.sig'), /Invalid decision signature/);
+      fs.unlinkSync(file + '.sig');
+      const reject = signDecision(first, 'reject');
+      assert.equal(JSON.parse(f.review(first, 'reject', reject)).state, 'rejected');
+      const next = (await call('request_approval', ref)).approvalId;
+      assert.notEqual(next, first);
+      const signature = signDecision(next, 'approve');
+      assert.throws(() => f.review(first, 'approve', signature));
+      assert.throws(() => f.decide(next), /Invalid decision signature/);
+      assert.equal(JSON.parse(f.review(next, 'approve', signature)).state, 'approved');
+      assert.throws(() => f.review(next, 'approve', signature), /no longer applicable/);
+      return { id, next };
+    });
+    await f.connect(async call => {
+      const status = () => call('get_workflow_status', { id: ref.id });
+      assert.equal((await status()).tasks[0].state, 'approved');
+      const revoke = signDecision(ref.next, 'revoke');
+      f.review(ref.next, 'revoke', revoke);
+      assert.equal((await status()).tasks[0].state, 'revoked');
+      await assert.rejects(call('run_command', { id: ref.id, task: 'select' }));
+    });
+    const prefix = path.join(f.home, 'prefix');
+    fs.mkdirSync(prefix);
+    f.config.updates = { prefix, npm: process.execPath };
+    f.save();
+    const registry = path.join(f.home, 'registry.cjs');
+    fs.writeFileSync(registry, `global.fetch = async () => Response.json({
+      name:'@alfredo-petri/ai-dev-framework', version:'9.0.0', dist:{integrity:'sha512-' + 'A'.repeat(86) + '=='}
+    });`);
+    await f.connect(async call => {
+      const update = await call('request_approval', { update: '9.0.0' });
+      const reject = signDecision(update.approvalId, 'reject', false, true);
+      assert.equal(JSON.parse(f.review(update.approvalId, 'reject', reject)).state, 'rejected');
+      await assert.rejects(call('update_framework', { approvalId: update.approvalId }), /Signed/);
+      assert.deepEqual(fs.readdirSync(prefix), []);
+    }, ['--require', registry]);
+    assert.ok(!fs.existsSync(path.join(f.home, '.adf-reviewer')));
+  });
 
 test('runtime scopes files, bounds searches and never promotes a supplied report to evidence', async t => {
   const f = fixture(t);
