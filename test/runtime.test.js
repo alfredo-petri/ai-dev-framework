@@ -141,11 +141,15 @@ test('a lost coordinator requires reconciliation and a fresh signed attempt, nev
 
 test('parallel OpenCode contract: partial failure, scoped retry, combined CSV check and human handoff', async t => {
   const f = fixture(t);
+  f.config.files.push('private.txt');
+  f.write('private.txt', 'never-forward-this');
   const executable = path.join(f.home, 'fake-opencode');
   const attempts = path.join(f.home, 'attempts');
   fs.writeFileSync(executable, `#!${process.execPath}
     const fs = require('node:fs');
-    const { task, files, guidance } = JSON.parse(fs.readFileSync(0, 'utf8'));
+    const input = fs.readFileSync(0, 'utf8');
+    const { task, files, guidance } = JSON.parse(input);
+    fs.appendFileSync(${JSON.stringify(attempts + '.jsonl')}, input);
     const config = JSON.parse(fs.readFileSync('.config/opencode/opencode.json'));
     if (process.argv.slice(2).join(' ') !== '--standalone run --model test/model' ||
         config.permissions[0].effect !== 'deny' || !guidance.includes('refactor-engineer')) process.exit(1);
@@ -189,9 +193,102 @@ test('parallel OpenCode contract: partial failure, scoped retry, combined CSV ch
     assert.equal(handoff.changes.find(f => f.file === 'csv.js').text, encode(rows));
     assert.equal(fs.readFileSync(path.join(f.project, 'csv.js'), 'utf8'), 'encode');
     assert.equal(fs.readFileSync(attempts, 'utf8').match(/select/g).length, 1);
+    const received = fs.readFileSync(attempts + '.jsonl', 'utf8');
+    assert.equal(/never-forward-this|private\.txt/.test(received), false, 'unexpected file sent to adapter');
+    const packets = received.trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(packets.length, 3);
+    for (const { task, files } of packets) {
+      assert.deepEqual(files, task.id === 'select' ? { 'select.js': 'select' } : { 'csv.js': 'encode' });
+    }
     f.decide(partial.tasks[0].approvalId, 'revoke');
     assert.equal((await call('validate_handoff', { id })).changes, undefined);
     assert(!fs.readdirSync(path.join(f.home, '.adf-runtime'), { recursive: true }).some(x => x.includes('attempt-')));
+  });
+});
+
+test('delegated reads require both scopes; signed byte counts match the actual input after reconnect', async t => {
+  const f = fixture(t);
+  const executable = path.join(f.home, 'adapter');
+  const capture = path.join(f.home, 'capture');
+  fs.writeFileSync(executable, `#!${process.execPath}
+    const fs = require('node:fs');
+    const input = fs.readFileSync(0, 'utf8');
+    const {task} = JSON.parse(input);
+    fs.writeFileSync(${JSON.stringify(capture)} + task.id, input);
+    if (task.id === 'missing') {
+      console.log(JSON.stringify({needsContext:true}));
+    } else {
+      const report = {objective:'export',context:'x',decisions:'x',artifacts:'x',risks:'x',nextSteps:'x'};
+      const file = task.id === 'bad' ? 'select.js' : task.files[0];
+      console.log(JSON.stringify({report,edits:[{file,text:'ação ✓'}]}));
+    }
+  `, { mode: 0o700 });
+  f.config.opencode = { executable, model: 'test/model' };
+  f.save();
+  const agent = { ...plan.tasks[1], check: 'pass', agent: true, readFiles: ['select.js'] };
+  const create = (call, task) => call('create_workflow', { ...plan, tasks: [task] });
+  await f.connect(async call => {
+    await assert.rejects(create(call, agent), /scope/);
+  });
+  f.config.opencode.files = ['select.js', 'csv.js'];
+  f.config.opencode.maxContextBytes = 4096;
+  f.config.files.push('other.txt');
+  f.write('other.txt', 'unrelated');
+  f.save();
+  const { id, context } = await f.connect(async call => {
+    await assert.rejects(create(call, { ...agent, files: ['other.txt'] }), /scope/);
+    for (const readFiles of [['other.txt'], ['csv.js'], ['select.js', 'select.js'], ['missing.js']]) {
+      await assert.rejects(create(call, { ...agent, readFiles }), /scope/);
+    }
+    const { id } = await call('create_workflow', { ...plan, tasks: [
+      { ...plan.tasks[0], agent: true, check: 'pass' },
+      { ...agent, after: ['select'] },
+      { ...plan.tasks[2], check: 'pass' },
+    ] });
+    const select = { id, task: 'select' };
+    f.decide((await call('request_approval', select)).approvalId);
+    assert.equal((await call('dispatch_subagent', select)).state, 'passed');
+    const { approvalId } = await call('request_approval', { id, task: 'encode' });
+    const { action } = JSON.parse(f.review(approvalId)).request;
+    assert.deepEqual(action.files, ['csv.js', 'select.js']);
+    assert.deepEqual(action.verifierFiles, f.config.files);
+    assert.deepEqual(action.context.readOnly, ['select.js']);
+    assert.deepEqual(action.context.writable, ['csv.js']);
+    assert.equal(action.context.maxBytes, 4096);
+    assert.equal(action.adapter.model, 'test/model');
+    assert.ok(!JSON.stringify(action).includes('ação'));
+    f.decide(approvalId);
+    return { id, context: action.context };
+  });
+  await f.connect(async call => {
+    const status = await call('resume_workflow', { id });
+    assert.equal(status.tasks[1].state, 'passed');
+    const input = fs.readFileSync(capture + 'encode', 'utf8');
+    assert.deepEqual(JSON.parse(input).files, { 'select.js': 'ação ✓', 'csv.js': 'encode' });
+    assert.equal(context.bytes, Buffer.byteLength(input));
+    assert.equal(context.inputDigest, createHash('sha256').update(input).digest('hex'));
+    assert.equal(context.fileBytes, Buffer.byteLength('ação ✓encode'));
+    assert.equal(context.projectBytes, context.fileBytes + Buffer.byteLength('unrelated'));
+    assert.doesNotMatch(input, /other\.txt|unrelated/);
+    for (const task of ['bad', 'missing']) {
+      const { id } = await create(call, { ...agent, id: task });
+      f.decide((await call('request_approval', { id, task })).approvalId);
+      const result = await call('dispatch_subagent', { id, task });
+      assert.equal(result.state, 'failed');
+      assert.match(result.reason, task === 'bad' ? /out-of-scope/ : /new approval/);
+      await assert.rejects(call('dispatch_subagent', { id, task }), /Approved/);
+    }
+    const request = { id: (await create(call, agent)).id, task: 'encode' };
+    f.decide((await call('request_approval', request)).approvalId);
+    f.write('select.js', 'changed');
+    await assert.rejects(call('dispatch_subagent', request), /Approved/);
+    f.write('select.js', 'x'.repeat(4096));
+    const oversized = await create(call, agent);
+    await assert.rejects(call('request_approval', { id: oversized.id, task: 'encode' }), /byte limit/);
+    fs.unlinkSync(path.join(f.project, 'select.js'));
+    fs.symlinkSync('csv.js', path.join(f.project, 'select.js'));
+    await assert.rejects(create(call, agent), /regular text file/);
+    assert.equal(fs.readFileSync(capture + 'encode', 'utf8'), input);
   });
 });
 

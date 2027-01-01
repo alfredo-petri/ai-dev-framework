@@ -78,6 +78,8 @@ On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent
 
 The runtime returns proposed changes for human integration. Update tools compare the running version, the package at the operator's prefix and npm. They do not rewrite a client's pinned command. The OpenCode delegation adapter is tested against a protocol fixture, not yet against a live model.
 
+**Before delegating from this checkout**, review the [task's input scope](docs/runtime.md#choose-what-leaves-the-project). For example, `files: ["csv.js"]` allows a proposal for that file. To supply a read-only dependency, add `readFiles: ["schema.txt"]` and allow both paths in the operator's `opencode.files`. Check the outgoing bytes, model and verifier scope before signing. **The published 2.0.0 adapter sends all policy files**; use only a minimal non-sensitive policy on that version.
+
 ### Server and operator commands
 
 | Command | Purpose |

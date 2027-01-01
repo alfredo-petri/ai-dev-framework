@@ -25,7 +25,7 @@ function register(registerTool, policy, roles) {
     }, hints);
   }
   registerWorkspace(tool, store.policy);
-  tool('create_workflow', 'Persist a plan with one policy check per task. Join branches in a final check.',
+  tool('create_workflow', 'Persist a plan with one policy check per task. Agents receive their writable files plus explicit policy-permitted readFiles. Join branches in a final check.',
     input, flows.create, write);
   tool('get_workflow_status', 'Inspect local progress, decision history and evidence after reconnecting.',
     reference, ref => flows.status(ref));

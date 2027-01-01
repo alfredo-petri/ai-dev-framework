@@ -1,12 +1,13 @@
 const { randomUUID } = require('node:crypto');
 const { z } = require('zod');
 const { planInput, planChange } = require('../workflow');
-const { digest, id, readFiles } = require('./workspace');
-const { runTask } = require('./runner');
+const { digest, filename, id, readFiles } = require('./workspace');
+const { assignment, runTask } = require('./runner');
 
 const input = planInput.extend({
   tasks: z.array(planInput.shape.tasks.element.extend({
     check: id, agent: z.boolean().default(false), role: id.optional(),
+    readFiles: z.array(filename).max(100).optional(),
   })).min(1).max(32),
 });
 const reference = z.strictObject({ id: z.uuid() });
@@ -27,7 +28,11 @@ function workflows(store, roles) {
         throw new Error('Missing operator-approved check or adapter');
       }
       if (task.role && (!task.agent || !roles.has(task.role))) throw new Error('Unknown subagent role');
-      if (task.files.some(f => !policy.files.includes(f)) || new Set(task.files).size !== task.files.length) {
+      // Legacy adapters may receive only the explicitly assigned write targets.
+      const allowed = task.agent ? policy.opencode.files ?? task.files : policy.files;
+      const files = [...task.files, ...(task.readFiles ?? [])];
+      if ((!task.agent && task.readFiles) || new Set(files).size !== files.length ||
+          files.some(f => !policy.files.includes(f) || !allowed.includes(f))) {
         throw new Error('Invalid task file scope');
       }
     }
@@ -39,7 +44,7 @@ function workflows(store, roles) {
 
   // Rebuild evidence from the latest attempt for each task, never from a
   // client-supplied outcome. A replacement invalidates only its descendants.
-  function inspect(id) {
+  function inspect(id, selected) {
     const row = store.get('SELECT * FROM flows WHERE id=?', id);
     if (!row) throw new Error('Unknown workflow');
     const { plan, waves, source, fingerprint: original } = JSON.parse(row.body);
@@ -53,18 +58,27 @@ function workflows(store, roles) {
       const ready = parents.every(p => p.state === 'passed');
       const attempt = store.get('SELECT * FROM requests WHERE flow=? AND task=? ORDER BY rowid DESC LIMIT 1', id, name);
       const lineage = new Set(parents.flatMap(p => [...p.lineage, p.task.id]));
+      // Rebuild the selected packet for approval and dispatch, including resume.
+      // Status checks verify signed records without serializing every sibling's input.
+      const prior = attempt && JSON.parse(attempt.body).action;
+      const packet = task.agent && ready && !blocked && selected === name
+        ? assignment(policy.opencode, task, merged({ files, tasks }, id => lineage.has(id)), roles.get(task.role))
+        : null;
       const action = {
         kind: task.agent ? 'dispatch_subagent' : 'run_command', workflow: id, plan, task: name,
-        source, files: policy.files, check: policy.checks[task.check],
-        ...(task.agent ? { adapter: policy.opencode } : {}),
+        source, files: task.agent ? [...task.files, ...(task.readFiles ?? [])] : policy.files,
+        check: policy.checks[task.check],
+        ...(task.agent ? {
+          adapter: policy.opencode, context: packet?.context ?? prior?.context, verifierFiles: policy.files,
+        } : {}),
         ...(task.role ? { guidance: digest(roles.get(task.role)) } : {}),
         inputs: parents.map(p => ({ approval: p.attempt?.id, artifact: p.result?.artifactDigest })),
       };
       let state = blocked || (!ready ? 'waiting' : attempt?.state || 'pending');
-      if (attempt && !blocked && ready && digest(JSON.parse(attempt.body).action) !== digest(action)) state = 'stale';
+      if (attempt && !blocked && ready && digest(prior) !== digest(action)) state = 'stale';
       if (['passed', 'approved', 'running'].includes(state) && !store.signed(attempt)) state = 'invalid';
       const result = attempt?.result ? JSON.parse(attempt.result) : null;
-      tasks.set(name, { task, lineage, attempt, action, state, result, ready: ready && !blocked });
+      tasks.set(name, { task, lineage, attempt, action, state, result, ready: ready && !blocked, input: packet?.input });
     }
     const last = tasks.get(waves.at(-1)[0]);
     const state = blocked || (last.state === 'passed' ? 'ready-for-human-review' :
@@ -101,13 +115,17 @@ function workflows(store, roles) {
     return response;
   }
   function select({ id, task }) {
-    const item = inspect(id).tasks.get(task);
+    const item = inspect(id, task).tasks.get(task);
     if (!item?.ready) throw new Error('Unknown task, stale workflow or unfinished prerequisites');
     return item;
   }
   function request(ref) {
     return store.atomic(() => {
       const item = select(ref);
+      const { context } = item.action;
+      if (context && context.bytes > context.maxBytes) {
+        throw new Error(`Context exceeds byte limit (${context.bytes}/${context.maxBytes}). Reduce the scope and resubmit.`);
+      }
       if (item.attempt?.pid) throw new Error('Prior attempt still running');
       if (item.attempt && ['pending', 'approved', 'passed'].includes(item.state)) {
         return { approvalId: item.attempt.id, state: item.state };
@@ -117,7 +135,7 @@ function workflows(store, roles) {
   }
   async function perform(ref, agent, signal) {
     const { item, files } = store.atomic(() => {
-      const flow = inspect(ref.id);
+      const flow = inspect(ref.id, ref.task);
       const item = flow.tasks.get(ref.task);
       if (item?.task.agent !== agent || item.state !== 'approved') throw new Error('Approved matching action required');
       store.claim(item.attempt);
@@ -133,7 +151,7 @@ function workflows(store, roles) {
     };
     let result;
     try {
-      result = await runTask(store, item.task, files, guard, roles.get(item.task.role));
+      result = await runTask(store, item.task, files, guard, item.input);
       guard();
     } catch (error) {
       result = { state: 'failed', reason: error.message.slice(0, 250) };

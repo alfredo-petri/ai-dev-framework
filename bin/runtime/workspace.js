@@ -19,6 +19,8 @@ const policySchema = z.strictObject({
   opencode: z.strictObject({
     executable: absolute, model: z.string().regex(/^[\w.-]+\/[\w./-]+$/),
     credentialEnv: z.string().regex(/^[A-Z][A-Z0-9_]*_API_KEY$/).optional(),
+    files: z.array(filename).max(100).optional(),
+    maxContextBytes: z.int().min(1).max(524288).default(65536),
   }).optional(),
   updates: z.strictObject({ prefix: absolute, npm: absolute }).optional(),
 });
@@ -41,6 +43,10 @@ function readPolicy(file) {
   }
   if (new Set(policy.files.map(f => f.toLowerCase())).size !== policy.files.length) {
     throw new Error('Duplicate file in policy');
+  }
+  const delegated = policy.opencode?.files ?? [];
+  if (new Set(delegated).size !== delegated.length || delegated.some(f => !policy.files.includes(f))) {
+    throw new Error('OpenCode files must be a unique subset of project files');
   }
   return policy;
 }

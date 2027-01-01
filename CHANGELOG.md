@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.0
+
+- Limit OpenCode input to the assignment's writable files and explicitly permitted read-only dependencies. The signed review shows the exact file scope, byte counts and input limit. Local verification still checks the complete candidate.
+- Existing policies now send only each task's writable files. To share additional context, authorize it in the policy, declare it on the task and request a fresh decision.
+
 ## v2.0.0
 
 - **Breaking:** use MCP for all catalog access. Node.js 22.12+ and the bundled dependency on the MCP SDK are required. Keep `mcp`, `mcp --runtime FILE` and the independent `review` command.
