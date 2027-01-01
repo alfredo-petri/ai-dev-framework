@@ -3,6 +3,7 @@
 ## v2.2.0
 
 - Add a standalone offline reviewer for signed approvals, refusals and revocations. Inspect the exported decision in a terminal and confirm the exact action before generating a detached signature. The MCP server still receives only the public key.
+- Diagnose interrupted 1.x updates without retrying native refresh. Add a read-only migration check for explicitly authorized legacy locations and a manual recovery path for edited, linked or uncertain files.
 
 ## v2.1.0
 
