@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.1
+
+- Refresh the repository launch kit for the published 2.0.0 release, including accessible artwork, the MCP-only migration path, the CSV walkthrough and the limits of the available evidence.
+
 ## v2.0.0
 
 - **Breaking:** use MCP for all catalog access. Node.js 22.12+ and the bundled dependency on the MCP SDK are required. Keep `mcp`, `mcp --runtime FILE` and the independent `review` command.

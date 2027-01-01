@@ -89,6 +89,7 @@ The runtime returns proposed changes for human integration. Update tools compare
 
 ## Evidence
 
+- [2.0.0 launch kit: demo script, artwork and sources](https://github.com/alfredo-petri/ai-dev-framework/tree/master/docs/launch)
 - [Architecture and distribution decisions](docs/workflows.md) · [Comparison and measurements](docs/comparison.md)
 - [Seven-project benchmark](docs/research/adf-3/benchmark.md) · [CSV walkthrough](docs/research/adf-3/reproduction.md) · [Design alternatives](docs/research/adf-3/decisions.md)
 - [MCP integration tests](https://github.com/alfredo-petri/ai-dev-framework/blob/master/test/mcp.test.js) · [Package CI](https://github.com/alfredo-petri/ai-dev-framework/actions/workflows/quality.yml)
