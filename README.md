@@ -121,6 +121,7 @@ The runtime returns proposed changes for human integration. Update tools compare
 - [Architecture and distribution decisions](docs/workflows.md) · [Comparison and measurements](docs/comparison.md)
 - [Seven-project benchmark](docs/research/adf-3/benchmark.md) · [CSV walkthrough](docs/research/adf-3/reproduction.md) · [Design alternatives](docs/research/adf-3/decisions.md)
 - [MCP integration tests](https://github.com/alfredo-petri/ai-dev-framework/blob/master/test/mcp.test.js) · [Package CI](https://github.com/alfredo-petri/ai-dev-framework/actions/workflows/quality.yml)
+- [Compare work with and without the framework](docs/evaluation.md): local protocol, form and report. No field results yet.
 - `npm test` runs isolated tests. `npm run benchmark` measures local client/server exchanges without a model.
 
 ## CI and releases

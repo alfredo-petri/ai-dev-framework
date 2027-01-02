@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.3.0
+
+- Add a local paired evaluation for tasks done with and without the framework: a machine-readable form, comparability checks and a report of accepted results, corrections, regressions, time, tokens and known cost. Failures count, missing values are never zero, and small or synthetic samples produce no claim. Includes a protocol and pilot guide.
+
 ## v2.2.0
 
 - Add the read-only `recommend_skills` tool. Send a request in English or Portuguese, with optional context and technologies, to get ordered catalog entries with reasons and missing signals. Ambiguous or contradictory requests return a question; unrelated requests return no match. `search_skills` and all 27 IDs are unchanged. The default server now has six tools, 19 with the supervised runtime.
