@@ -177,10 +177,13 @@ function workflows(store, roles) {
       failure = error;
       result = { state: 'failed', reason: error.message.slice(0, 250), ...(error.usage ? { usage: error.usage } : {}) };
     }
-    // One fixed-label metric per dispatch attempt; no adapter name, model or path.
-    const family = item.action.adapter?.family ?? 'opencode';
-    const cancelled = Boolean(store.get('SELECT cancelled FROM flows WHERE id=?', ref.id)?.cancelled);
-    store.metric('adapter/dispatch', `${family}/${classifyDispatch(failure, result, signal, cancelled)}`, Date.now() - started);
+    // One fixed-label metric per adapter dispatch attempt (agents only; command
+    // checks are not adapter dispatches). No adapter name, model or path.
+    if (agent) {
+      const family = item.action.adapter?.family ?? 'opencode';
+      const cancelled = Boolean(store.get('SELECT cancelled FROM flows WHERE id=?', ref.id)?.cancelled);
+      store.metric('adapter/dispatch', `${family}/${classifyDispatch(failure, result, signal, cancelled)}`, Date.now() - started);
+    }
     return store.finish(approvalId, result);
   }
   async function resume(ref, signal) {

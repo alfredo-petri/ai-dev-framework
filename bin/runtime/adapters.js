@@ -130,12 +130,13 @@ function assertRunnable(executable, project) {
 }
 
 // Best-effort `--version` probe in a clean environment. Never contacts a provider.
+// Returns the version string only when the probe started and exited 0; otherwise null.
 function probeVersion(executable, timeoutMs) {
   const result = spawnSync(executable, ['--version'], {
-    env: { HOME: os.tmpdir(), PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' },
+    env: { HOME: os.tmpdir(), PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, LANG: 'C.UTF-8' },
     timeout: timeoutMs, maxBuffer: 65536, encoding: 'utf8', shell: false,
   });
-  if (result.error && result.error.code !== 'ENOENT') return null;
+  if (result.error || result.status !== 0) return null;
   const text = `${result.stdout || ''}\n${result.stderr || ''}`.trim();
   const match = text.match(/\bv?\d+(?:\.\d+)+(?:[-.+][\w.-]+)?/i);
   return match ? match[0] : (text ? text.slice(0, 80) : null);
@@ -155,13 +156,18 @@ function availability(adapter, project, timeoutMs = 5000) {
     const real = fs.realpathSync(adapter.executable);
     if (real === project || real.startsWith(project + '/')) {
       info.blocked = 'Executable resolves inside the project.';
+    } else if (!fs.statSync(real).isFile()) {
+      info.unavailable = 'Executable is not a file.';
     } else {
       fs.accessSync(real, fs.constants.X_OK);
-      info.available = true;
       info.version = probeVersion(adapter.executable, Math.min(timeoutMs, 10000));
+      if (info.version == null) info.unavailable = 'Version probe failed.';
+      else info.available = true;
     }
   } catch (error) {
-    info.unavailable = error.code === 'ENOENT' ? 'Executable not found.' : String(error.message || error.code).slice(0, 120);
+    if (!info.unavailable) {
+      info.unavailable = error.code === 'ENOENT' ? 'Executable not found.' : String(error.message || error.code).slice(0, 120);
+    }
   }
   info.credentialPresent = adapter.credentialEnv ? Boolean(process.env[adapter.credentialEnv]) : null;
   if (adapter.contractOnly) info.status = 'contract-only';

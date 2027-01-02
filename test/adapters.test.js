@@ -219,6 +219,30 @@ test('check_adapter probes only --version, never leaks the credential, and block
     assert.deepEqual((await call('inspect_files', {})).files, ['select.js', 'csv.js']);
   });
 
+  const dir = path.join(f.home, 'not-a-bin');
+  fs.mkdirSync(dir);
+  f.config.opencode = { executable: dir, model: 'test/model' };
+  f.save();
+  await f.connect(async call => {
+    assert.equal((await call('check_adapter', {})).adapters[0].status, 'unavailable');
+  });
+
+  const nonzero = path.join(f.home, 'oc-nonzero');
+  fs.writeFileSync(nonzero, `#!${process.execPath}\nprocess.exit(3);\n`, { mode: 0o700 });
+  f.config.opencode = { executable: nonzero, model: 'test/model' };
+  f.save();
+  await f.connect(async call => {
+    assert.equal((await call('check_adapter', {})).adapters[0].status, 'unavailable');
+  });
+
+  const badShebang = path.join(f.home, 'oc-bad-shebang');
+  fs.writeFileSync(badShebang, '#!/does/not/exist\n', { mode: 0o700 });
+  f.config.opencode = { executable: badShebang, model: 'test/model' };
+  f.save();
+  await f.connect(async call => {
+    assert.equal((await call('check_adapter', {})).adapters[0].status, 'unavailable');
+  });
+
   f.config.opencode = undefined;
   f.config.adapters = { cx: { family: 'codex', executable: path.join(f.home, 'codex'), model: 'gpt-5.1-codex' } };
   fs.writeFileSync(path.join(f.home, 'codex'), `#!${process.execPath}\nconsole.log('codex-cli 0.180.0');\n`, { mode: 0o700 });
@@ -251,8 +275,18 @@ test('adapter/dispatch metrics use fixed family/result labels with no adapter id
   await dispatch('hang');
   await dispatch('hang', true);
 
+  // A passing command check is not an adapter dispatch and must not add a row.
+  await f.connect(async call => {
+    const { id } = await call('create_workflow', { ...plan, tasks: [{ ...plan.tasks[0], check: 'pass' }] });
+    const ref = { id, task: 'select' };
+    f.decide((await call('request_approval', ref)).approvalId);
+    assert.equal((await call('run_command', ref)).state, 'passed');
+  });
+
   const metrics = JSON.parse(f.review('metrics'));
-  const outcomes = metrics.filter(m => m.operation === 'adapter/dispatch').map(m => m.outcome);
+  const dispatchRows = metrics.filter(m => m.operation === 'adapter/dispatch');
+  assert.equal(dispatchRows.length, 4, JSON.stringify(dispatchRows));
+  const outcomes = dispatchRows.map(m => m.outcome);
   assert(outcomes.includes('opencode/verified'), JSON.stringify(outcomes));
   assert(outcomes.includes('opencode/contract'));
   assert(outcomes.includes('opencode/timeout'));
