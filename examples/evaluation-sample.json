@@ -1,0 +1,281 @@
+{
+  "format": "adf-evaluation/1",
+  "source": "synthetic",
+  "frameworkVersion": "2.3.0",
+  "currency": "USD",
+  "rubric": [
+    {
+      "id": "fixture-match",
+      "criterion": "Output equals the CSV fixture byte for byte"
+    },
+    {
+      "id": "held-rows-excluded",
+      "criterion": "Rows with status held are absent"
+    }
+  ],
+  "pairs": [
+    {
+      "id": "framework-better",
+      "objective": "Produce the expected CSV fixture",
+      "design": "matched-tasks",
+      "first": "baseline",
+      "differences": [],
+      "baseline": {
+        "task": "CSV export: escape commas and embedded quotes",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-a",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "failed",
+        "rubric": {
+          "fixture-match": "fail",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 60,
+        "humanMinutes": 20,
+        "inputTokens": 40000,
+        "outputTokens": 5000,
+        "cost": 0.2,
+        "corrections": 3,
+        "regressions": 1
+      },
+      "framework": {
+        "task": "CSV export: filter ready records and order by numeric ID",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-a",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "accepted",
+        "rubric": {
+          "fixture-match": "pass",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 30,
+        "humanMinutes": 12,
+        "inputTokens": 40000,
+        "outputTokens": 5000,
+        "cost": 0.2,
+        "corrections": 1,
+        "regressions": 0
+      }
+    },
+    {
+      "id": "framework-worse",
+      "objective": "Produce the expected CSV fixture",
+      "design": "matched-tasks",
+      "first": "framework",
+      "differences": [],
+      "baseline": {
+        "task": "CSV export: escape commas and embedded quotes",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-a",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "accepted",
+        "rubric": {
+          "fixture-match": "pass",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 20,
+        "humanMinutes": 12,
+        "inputTokens": 30000,
+        "outputTokens": 5000,
+        "cost": 0.2,
+        "corrections": 0,
+        "regressions": 0
+      },
+      "framework": {
+        "task": "CSV export: filter ready records and order by numeric ID",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-a",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "failed",
+        "rubric": {
+          "fixture-match": "fail",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 50,
+        "humanMinutes": 12,
+        "inputTokens": 90000,
+        "outputTokens": 9000,
+        "cost": 0.5,
+        "corrections": 3,
+        "regressions": 0
+      }
+    },
+    {
+      "id": "missing-usage",
+      "objective": "Produce the expected CSV fixture",
+      "design": "matched-tasks",
+      "first": "baseline",
+      "differences": [
+        "The baseline client did not report usage"
+      ],
+      "baseline": {
+        "task": "CSV export: escape commas and embedded quotes",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-a",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "accepted",
+        "rubric": {
+          "fixture-match": "pass",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 30,
+        "humanMinutes": 12,
+        "inputTokens": null,
+        "outputTokens": null,
+        "cost": null,
+        "corrections": 1,
+        "regressions": 0
+      },
+      "framework": {
+        "task": "CSV export: filter ready records and order by numeric ID",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-a",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "accepted",
+        "rubric": {
+          "fixture-match": "pass",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 30,
+        "humanMinutes": 12,
+        "inputTokens": 40000,
+        "outputTokens": 5000,
+        "cost": 0.2,
+        "corrections": 1,
+        "regressions": 0
+      }
+    },
+    {
+      "id": "different-model",
+      "objective": "Produce the expected CSV fixture",
+      "design": "matched-tasks",
+      "first": "framework",
+      "differences": [],
+      "baseline": {
+        "task": "CSV export: escape commas and embedded quotes",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-a",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "accepted",
+        "rubric": {
+          "fixture-match": "pass",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 30,
+        "humanMinutes": 12,
+        "inputTokens": 40000,
+        "outputTokens": 5000,
+        "cost": 0.2,
+        "corrections": 1,
+        "regressions": 0
+      },
+      "framework": {
+        "task": "CSV export: filter ready records and order by numeric ID",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-b",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "accepted",
+        "rubric": {
+          "fixture-match": "pass",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 30,
+        "humanMinutes": 12,
+        "inputTokens": 40000,
+        "outputTokens": 5000,
+        "cost": 0.2,
+        "corrections": 1,
+        "regressions": 0
+      }
+    },
+    {
+      "id": "unfinished",
+      "objective": "Produce the expected CSV fixture",
+      "design": "matched-tasks",
+      "first": "baseline",
+      "differences": [],
+      "baseline": {
+        "task": "CSV export: escape commas and embedded quotes",
+        "revision": "csv-v2",
+        "client": "example-client 1.0",
+        "model": "example/model-a",
+        "limits": {
+          "minutes": 60,
+          "corrections": 3
+        },
+        "operator": "operator-1",
+        "reviewer": "reviewer-1",
+        "reviewerKnewArm": false,
+        "outcome": "accepted",
+        "rubric": {
+          "fixture-match": "pass",
+          "held-rows-excluded": "pass"
+        },
+        "minutes": 30,
+        "humanMinutes": 12,
+        "inputTokens": 40000,
+        "outputTokens": 5000,
+        "cost": 0.2,
+        "corrections": 1,
+        "regressions": 0
+      },
+      "framework": null
+    }
+  ]
+}

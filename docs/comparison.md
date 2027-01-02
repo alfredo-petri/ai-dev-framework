@@ -34,7 +34,7 @@ The [historical 1.x comparison and reproduction steps](https://github.com/alfred
 | `plan_change` | 0.381 | 0.549 | 629 |
 | `review_handoff` | 0.226 | 0.797 | 118 |
 
-These measurements do not cover startup, concurrent sessions, model reasoning, network delays or other projects. They are not throughput estimates or latency guarantees. The baseline has no corresponding MCP server.
+These measurements do not cover startup, concurrent sessions, model reasoning, network delays or other projects. They are not throughput estimates or latency guarantees. To compare delivered work, use the [paired evaluation](evaluation.md). The baseline has no corresponding MCP server.
 
 ## What informed the design?
 

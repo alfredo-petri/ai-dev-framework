@@ -29,7 +29,7 @@ From this checkout with Node.js 22.12+ and `npm ci --ignore-scripts`, pick **one
 | --- | --- |
 | OpenCode 2, local package | `node examples/connect.js opencode` |
 | Client with `mcpServers`, local package | `node examples/connect.js mcpServers` |
-| Check a published package instead | `node examples/connect.js opencode --pin 2.2.0` |
+| Check a published package instead | `node examples/connect.js opencode --pin 2.3.0` |
 | Check a [supervised policy](docs/runtime.md) | `node examples/connect.js mcpServers --runtime /absolute/path/to/policy.json` |
 
 Either client accepts both options. The default check is offline and read-only: no Git, SQLite, project files or client settings are needed. `--pin` checks the exact 2.x.y release on the public npm registry and runs it with `npx` in a temporary directory with a fresh cache. The generated `npx` command will use your client's environment when you connect later.
@@ -51,13 +51,13 @@ Use the [npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framew
   "mcpServers": {
     "ai-dev-framework": {
       "command": "npx",
-      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.2.0", "mcp"]
+      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.3.0", "mcp"]
     }
   }
 }
 ```
 
-The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.2.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
+The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.3.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
 
 For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the project's `opencode.json`, merging it with existing settings:
 
@@ -67,7 +67,7 @@ For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the
     "servers": {
       "adf": {
         "type": "local",
-        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.2.0", "mcp"]
+        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.3.0", "mcp"]
       }
     }
   }
@@ -93,7 +93,7 @@ See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. 
 
 For a guided review without manual OpenSSL commands, use the [offline reviewer](docs/runtime.md#guided-review-without-openssl) on a separate trusted device. The reviewer inspects one exported decision, confirms the action and returns a detached signature. Never give the assistant a private key.
 
-On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.2.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
+On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.3.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
 
 | Goal | Additional MCP tools |
 |---|---|
@@ -123,6 +123,7 @@ The runtime returns proposed changes for human integration. Update tools compare
 - [Architecture and distribution decisions](docs/workflows.md) · [Comparison and measurements](docs/comparison.md)
 - [Seven-project benchmark](docs/research/adf-3/benchmark.md) · [CSV walkthrough](docs/research/adf-3/reproduction.md) · [Design alternatives](docs/research/adf-3/decisions.md)
 - [MCP integration tests](https://github.com/alfredo-petri/ai-dev-framework/blob/master/test/mcp.test.js) · [Package CI](https://github.com/alfredo-petri/ai-dev-framework/actions/workflows/quality.yml)
+- [Compare work with and without the framework](docs/evaluation.md): local protocol, form and report. No field results yet.
 - `npm test` runs isolated tests. `npm run benchmark` measures local client/server exchanges without a model.
 
 ## CI and releases

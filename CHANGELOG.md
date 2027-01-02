@@ -5,6 +5,7 @@
 - **Privacy fix for OpenCode delegation.** Earlier adapters let OpenCode send the assignment a second time to generate a session title, in some cases to a model outside the policy. Each approved dispatch now makes no title request, and the exact OpenCode arguments are part of the signed decision.
 - Read OpenCode's JSON events. Reject incomplete, repeated or tool-using answers, keep provider messages out of errors, and report tokens and known cost in the workflow status. Adapters that print a single JSON object still work but must accept the new arguments.
 - Add the optional policy field `opencode.maxOutputTokens` and `examples/delegate.js`, an end-to-end delegation with a simulated adapter, a real OpenCode process with a fake local provider, or a provider you authorize.
+- Add a local paired evaluation for tasks done with and without the framework: a machine-readable form, comparability checks and a report of accepted results, corrections, regressions, time, tokens and known cost. Failures count, missing values are never zero, and small or synthetic samples produce no claim. Includes a protocol and pilot guide.
 
 ## v2.2.0
 

@@ -16,7 +16,7 @@ From a trusted checkout containing [the example](../examples/migration.js) with 
 Supply the observed `--running` and verified `--target` versions yourself. Example for a 1.12.1 client:
 
 ```sh
-node examples/migration.js --inspect-legacy --running 1.12.1 --target 2.2.0 --prefix /absolute/npm/prefix
+node examples/migration.js --inspect-legacy --running 1.12.1 --target 2.3.0 --prefix /absolute/npm/prefix
 ```
 
 The report shows `installed` (null if unconfirmed), `catalog`, `pending`, recognized client record count (`links`), `edited` and proposed steps. Counts may be partial if inspection stops. The check never walks directories, downloads packages, edits files, signs a decision or starts a cleanup. Cancel by stopping the process. Repeating the check has no side effects. Connecting to MCP never triggers it.
