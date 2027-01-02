@@ -2,16 +2,30 @@ const { randomUUID } = require('node:crypto');
 const { z } = require('zod');
 const { planInput, planChange } = require('../workflow');
 const { digest, filename, id, readFiles } = require('./workspace');
-const { adapterArgs, assignment, runTask } = require('./runner');
+const { assignment, runTask } = require('./runner');
+const { resolveAdapter, familyArgs, familyProfile, REFUSE } = require('./adapters');
 
 const input = planInput.extend({
   tasks: z.array(planInput.shape.tasks.element.extend({
     check: id, agent: z.boolean().default(false), role: id.optional(),
-    readFiles: z.array(filename).max(100).optional(),
+    readFiles: z.array(filename).max(100).optional(), adapter: id.optional(),
   })).min(1).max(32),
 });
 const reference = z.strictObject({ id: z.uuid() });
 const selection = reference.extend({ task: id });
+
+// Fixed dispatch outcomes for the adapter/dispatch metric. Only the family and
+// this label are recorded, never the adapter name, model or path.
+function classifyDispatch(failure, result, signal, cancelled) {
+  if (!failure) return result.state === 'passed' ? 'verified' : 'verifier-failed';
+  const message = failure.message || '';
+  if (cancelled || signal.aborted || /cancel|authorization changed/i.test(message)) return 'cancelled';
+  if (/timed out/i.test(message)) return 'timeout';
+  if (/credential/i.test(message)) return 'auth';
+  if (/cannot start|outside the project/i.test(message)) return 'unavailable';
+  if (/handoff|out-of-scope|insufficient context|delegation context/i.test(message)) return 'contract';
+  return 'execution';
+}
 
 function workflows(store, roles) {
   const { policy, fingerprint } = store;
@@ -24,12 +38,13 @@ function workflows(store, roles) {
       throw new Error('Join all branches in a single final command check');
     }
     for (const task of plan.tasks) {
-      if (!Object.hasOwn(policy.checks, task.check) || (task.agent && !policy.opencode)) {
-        throw new Error('Missing operator-approved check or adapter');
-      }
+      if (!Object.hasOwn(policy.checks, task.check)) throw new Error('Missing operator-approved check');
+      if (!task.agent && task.adapter) throw new Error('Adapter applies only to agent tasks');
+      const resolved = task.agent ? resolveAdapter(policy, task) : null;
+      if (resolved?.contractOnly) throw new Error(REFUSE);
       if (task.role && (!task.agent || !roles.has(task.role))) throw new Error('Unknown subagent role');
-      // Legacy adapters may receive only the explicitly assigned write targets.
-      const allowed = task.agent ? policy.opencode.files ?? task.files : policy.files;
+      // Adapters may receive only the explicitly assigned write targets.
+      const allowed = resolved ? resolved.files ?? task.files : policy.files;
       const files = [...task.files, ...(task.readFiles ?? [])];
       if ((!task.agent && task.readFiles) || new Set(files).size !== files.length ||
           files.some(f => !policy.files.includes(f) || !allowed.includes(f))) {
@@ -61,15 +76,17 @@ function workflows(store, roles) {
       // Rebuild the selected packet for approval and dispatch, including resume.
       // Status checks verify signed records without serializing every sibling's input.
       const prior = attempt && JSON.parse(attempt.body).action;
+      const resolved = task.agent ? resolveAdapter(policy, task) : null;
       const packet = task.agent && ready && !blocked && selected === name
-        ? assignment(policy.opencode, task, merged({ files, tasks }, id => lineage.has(id)), roles.get(task.role))
+        ? assignment(resolved, task, merged({ files, tasks }, id => lineage.has(id)), roles.get(task.role))
         : null;
       const action = {
         kind: task.agent ? 'dispatch_subagent' : 'run_command', workflow: id, plan, task: name,
         source, files: task.agent ? [...task.files, ...(task.readFiles ?? [])] : policy.files,
         check: policy.checks[task.check],
         ...(task.agent ? {
-          adapter: policy.opencode, args: adapterArgs(policy.opencode), context: packet?.context ?? prior?.context, verifierFiles: policy.files,
+          adapter: resolved, adapterName: resolved.name, args: familyArgs(resolved), profile: familyProfile(resolved),
+          context: packet?.context ?? prior?.context, verifierFiles: policy.files,
         } : {}),
         ...(task.role ? { guidance: digest(roles.get(task.role)) } : {}),
         inputs: parents.map(p => ({ approval: p.attempt?.id, artifact: p.result?.artifactDigest })),
@@ -138,6 +155,8 @@ function workflows(store, roles) {
       const flow = inspect(ref.id, ref.task);
       const item = flow.tasks.get(ref.task);
       if (item?.task.agent !== agent || item.state !== 'approved') throw new Error('Approved matching action required');
+      // Second barrier: never dispatch a contract-only family, even defensively.
+      if (item.action.adapter?.contractOnly) throw new Error(REFUSE);
       store.claim(item.attempt);
       return { item, files: merged(flow, name => item.lineage.has(name)) };
     });
@@ -149,12 +168,21 @@ function workflows(store, roles) {
         throw new Error('Authorization changed or request cancelled');
       }
     };
-    let result;
+    const started = Date.now();
+    let result, failure;
     try {
       result = await runTask(store, item.task, files, guard, item.input);
       guard();
     } catch (error) {
+      failure = error;
       result = { state: 'failed', reason: error.message.slice(0, 250), ...(error.usage ? { usage: error.usage } : {}) };
+    }
+    // One fixed-label metric per adapter dispatch attempt (agents only; command
+    // checks are not adapter dispatches). No adapter name, model or path.
+    if (agent) {
+      const family = item.action.adapter?.family ?? 'opencode';
+      const cancelled = Boolean(store.get('SELECT cancelled FROM flows WHERE id=?', ref.id)?.cancelled);
+      store.metric('adapter/dispatch', `${family}/${classifyDispatch(failure, result, signal, cancelled)}`, Date.now() - started);
     }
     return store.finish(approvalId, result);
   }

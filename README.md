@@ -4,7 +4,7 @@
 
 Find the right engineering skill for a change, divide work across clear file boundaries, and check the evidence before a human integrates it.
 
-The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 prompts, 23 reference documents and six read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, OpenCode delegation and framework updates. Without it, the server does not launch workers, modify your repository or contact a model provider.
+The local [Model Context Protocol](https://modelcontextprotocol.io/) server exposes 27 prompts, 23 reference documents and six read-only tools by default. An [opt-in execution runtime](docs/runtime.md) adds signed checks, recoverable workflows, named OpenCode adapters and framework updates — 20 tools when it is enabled. Without it, the server does not launch workers, modify your repository or contact a model provider.
 
 **Upgrading from 1.x?** Version 2 requires Node.js 22.12+ and an MCP client. If the legacy updater failed during native refresh, the package may already be installed. See the [optional read-only check and manual rollback](docs/migration.md) before retrying.
 
@@ -29,7 +29,7 @@ From this checkout with Node.js 22.12+ and `npm ci --ignore-scripts`, pick **one
 | --- | --- |
 | OpenCode 2, local package | `node examples/connect.js opencode` |
 | Client with `mcpServers`, local package | `node examples/connect.js mcpServers` |
-| Check a published package instead | `node examples/connect.js opencode --pin 2.3.0` |
+| Check a published package instead | `node examples/connect.js opencode --pin 2.4.0` |
 | Check a [supervised policy](docs/runtime.md) | `node examples/connect.js mcpServers --runtime /absolute/path/to/policy.json` |
 
 Either client accepts both options. The default check is offline and read-only: no Git, SQLite, project files or client settings are needed. `--pin` checks the exact 2.x.y release on the public npm registry and runs it with `npx` in a temporary directory with a fresh cache. The generated `npx` command will use your client's environment when you connect later.
@@ -51,13 +51,13 @@ Use the [npm package](https://www.npmjs.com/package/@alfredo-petri/ai-dev-framew
   "mcpServers": {
     "ai-dev-framework": {
       "command": "npx",
-      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.3.0", "mcp"]
+      "args": ["-y", "@alfredo-petri/ai-dev-framework@2.4.0", "mcp"]
     }
   }
 }
 ```
 
-The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.3.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
+The first run downloads the package into npm's cache. For a checkout or an offline installation, run `npm ci --ignore-scripts` in the checkout or `npm install --save-exact @alfredo-petri/ai-dev-framework@2.4.0` in a separate directory while online. Configure the client to run `node` with the absolute path to the package's `bin/cli.js` followed by `mcp`. To disconnect, stop the server and remove the client entry.
 
 For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the project's `opencode.json`, merging it with existing settings:
 
@@ -67,7 +67,7 @@ For [OpenCode 2](https://opencode.ai/docs/mcp-servers), put the following in the
     "servers": {
       "adf": {
         "type": "local",
-        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.3.0", "mcp"]
+        "command": ["npx", "-y", "@alfredo-petri/ai-dev-framework@2.4.0", "mcp"]
       }
     }
   }
@@ -93,16 +93,19 @@ See [workflow contracts](docs/workflows.md) for exact inputs and failure cases. 
 
 For a guided review without manual OpenSSL commands, use the [offline reviewer](docs/runtime.md#guided-review-without-openssl) on a separate trusted device. The reviewer inspects one exported decision, confirms the action and returns a detached signature. Never give the assistant a private key.
 
-On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.3.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
+On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent signer](docs/runtime.md) before starting `npx -y @alfredo-petri/ai-dev-framework@2.4.0 mcp --runtime /absolute/path/to/policy.json`. No execution tools are registered without this option.
 
 | Goal | Additional MCP tools |
 |---|---|
 | Inspect permitted text and prepare reports | `inspect_files`, `search_codebase`, `emit_structured_output` |
 | Persist a plan and recover its progress | `create_workflow`, `get_workflow_status`, `resume_workflow`, `cancel_workflow` |
 | Authorize and verify an action | `request_approval`, `run_command`, `dispatch_subagent`, `validate_handoff` |
+| Verify an adapter before deciding | `check_adapter` |
 | Keep the framework current | `search_update`, `update_framework` |
 
 The runtime returns proposed changes for human integration. Update tools compare the running version, the package at the operator's prefix and npm. They do not rewrite a client's pinned command. The OpenCode delegation adapter is tested with the real OpenCode 2.4.2 process and a fake local provider, [not yet with a live model](https://github.com/alfredo-petri/ai-dev-framework/blob/master/docs/research/adf-25/report.md). Try it with `node examples/delegate.js`.
+
+**The Codex adapter is not supported for real use.** It ships contract-only: delegation is refused with guidance, and nothing re-routes the task to another adapter. See [the decision record](docs/research/adf-26/decisions.md) and configure a Codex adapter only after a verified smoke test.
 
 **Delegating with 2.2.0 or earlier?** Upgrade first. OpenCode sends the assignment a second time to create a title, possibly to another model.
 

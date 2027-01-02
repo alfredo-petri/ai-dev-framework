@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
 const { z } = require('zod');
 const { digest, filename, readFiles, report } = require('./workspace');
+const { adapterArgs, parseEvents, codexArgs, codexEnv, parseCodex, resolveAdapter, assertRunnable } = require('./adapters');
 
 function environment(home) {
   return { HOME: home, PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
@@ -98,48 +99,18 @@ function assignment(adapter, task, snapshot, guidance) {
   return { input, context };
 }
 
-// --title stops OpenCode from generating one, which would send the same input in
-// a second request, possibly to another model. Shown in the signed request.
-const adapterArgs = ({ model }) => ['--standalone', 'run', '--format', 'json', '--title', 'ADF task', '--model', model];
-
-const tokens = z.number().int().nonnegative();
-const step = z.object({
-  reason: z.string(), cost: z.number().nonnegative(),
-  tokens: z.object({ input: tokens, output: tokens, reasoning: tokens, cache: z.object({ read: tokens, write: tokens }) }),
-});
-
-// OpenCode prints one JSON event per line. Accept exactly one finished answer.
-// Provider messages can echo private input, so only the error type is kept.
-function parseEvents(stdout, code) {
-  const read = text => { try { return JSON.parse(text); } catch { return null; } };
-  // An adapter may still print the bare proposal. It reports no usage.
-  const bare = read(stdout);
-  if (code === 0 && bare && !Object.hasOwn(bare, 'type')) return { result: bare };
-  const events = stdout.split('\n').filter(line => line.trim()).map(read);
-  const of = type => events.filter(event => event?.type === type);
-  const steps = of('step_finish').map(({ part }) => step.safeParse(part));
-  const sum = pick => steps.reduce((total, { data }) => total + pick(data), 0);
-  const usage = steps.length && steps.every(s => s.success) ? {
-    steps: steps.length, inputTokens: sum(s => s.tokens.input), outputTokens: sum(s => s.tokens.output),
-    reasoningTokens: sum(s => s.tokens.reasoning), cacheReadTokens: sum(s => s.tokens.cache.read),
-    cacheWriteTokens: sum(s => s.tokens.cache.write),
-    // OpenCode reports 0 when it has no price, so 0 is not a known cost.
-    cost: sum(s => s.cost) || null,
-  } : undefined;
-  const fail = message => { throw Object.assign(new Error(message), { usage }); };
-  const [failure] = of('error');
-  if (code !== 0 || failure) {
-    const type = failure?.error?.type;
-    fail(`OpenCode did not complete${/^[\w.-]{1,60}$/.test(type) ? ` (${type})` : ''}`);
-  }
-  const answers = of('text');
-  if (events.some(event => !['step_start', 'text', 'step_finish'].includes(event?.type)) ||
-      answers.length !== 1 || steps.length !== 1 || steps[0].data?.reason !== 'stop') fail('Invalid OpenCode handoff');
-  return { result: read(answers[0].part?.text), usage };
-}
-
+// Execute one delegation for the resolved adapter. The executable is re-checked
+// against the project immediately before running (readPolicy no longer fails on
+// a missing adapter). Codex is refused earlier by the workflow layer; nothing
+// here switches adapters automatically.
 async function delegate(adapter, task, input, options) {
   if (!input || Buffer.byteLength(input) > adapter.maxContextBytes) throw new Error('Invalid delegation context');
+  assertRunnable(adapter.executable, options.project);
+  if (adapter.family === 'codex') return delegateCodex(adapter, task, input, options);
+  return delegateOpenCode(adapter, task, input, options);
+}
+
+async function delegateOpenCode(adapter, task, input, options) {
   const env = { ...options.env };
   const config = {
     update: 'disable', snapshots: false,
@@ -175,15 +146,41 @@ async function delegate(adapter, task, input, options) {
   return { ...parsed.data, ...(usage ? { usage } : {}) };
 }
 
+// Codex shares the proposal contract but is never dispatched by the workflow
+// layer in this version; this path exists to prove the contract in tests.
+async function delegateCodex(adapter, task, input, options) {
+  fs.mkdirSync(path.join(options.cwd, '.codex'), { recursive: true });
+  const env = codexEnv(options.env, options.cwd);
+  if (adapter.credentialEnv) {
+    if (!process.env[adapter.credentialEnv]) throw new Error('Missing operator-configured provider credential');
+    env[adapter.credentialEnv] = process.env[adapter.credentialEnv];
+  }
+  const response = await execute(adapter.executable, codexArgs(adapter), { ...options, env, input });
+  const { result } = parseCodex(response.stdout, response.code);
+  if (result?.needsContext === true && Object.keys(result).length === 1) {
+    throw new Error('Insufficient context. Review missing inputs and submit a revised workflow for new approval.');
+  }
+  const parsed = proposal.safeParse(result);
+  if (!parsed.success) throw new Error('Invalid Codex handoff');
+  const seen = new Set();
+  for (const { file, text } of parsed.data.edits) {
+    if (!task.files.includes(file) || seen.has(file) || text.includes('\0') || Buffer.byteLength(text) > 65536) {
+      throw new Error('Invalid or out-of-scope edit');
+    }
+    seen.add(file);
+  }
+  return parsed.data;
+}
+
 async function runTask(store, task, inputs, guard, agentInput) {
   const { policy } = store;
   const dir = fs.mkdtempSync(path.join(store.dir, 'attempt-'));
   try {
     const home = path.join(dir, 'home');
     fs.mkdirSync(home);
-    const options = { cwd: home, env: environment(home), timeoutMs: policy.timeoutMs, guard };
+    const options = { cwd: home, env: environment(home), timeoutMs: policy.timeoutMs, guard, project: policy.project };
     // Agents submit proposals, never paths to read or commands to execute.
-    const output = task.agent ? await delegate(policy.opencode, task, agentInput, options) : { edits: [] };
+    const output = task.agent ? await delegate(resolveAdapter(policy, task), task, agentInput, options) : { edits: [] };
     const { usage } = output;
     const files = { ...inputs, ...Object.fromEntries(output.edits.map(e => [e.file, e.text])) };
     guard();
@@ -203,4 +200,4 @@ async function runTask(store, task, inputs, guard, agentInput) {
   }
 }
 
-module.exports = { adapterArgs, assignment, parseEvents, runTask, execute, environment };
+module.exports = { adapterArgs, parseEvents, assignment, runTask, execute, environment };

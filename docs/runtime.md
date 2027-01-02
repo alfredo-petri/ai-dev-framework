@@ -1,10 +1,10 @@
 # Supervised local execution
 
-`mcp` stays read-only. `mcp --runtime POLICY` adds 13 tools to the same stdio endpoint. The operator selects one project, exact text files, trusted commands and a public approval key. A client can request a decision but cannot sign one through MCP. The runtime returns proposals, never merges or publishes them.
+`mcp` stays read-only. `mcp --runtime POLICY` adds 14 tools to the same stdio endpoint. The operator selects one project, exact text files, trusted commands and a public approval key. A client can request a decision but cannot sign one through MCP. The runtime returns proposals, never merges or publishes them.
 
 ## First check
 
-Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.3.0` instead.
+Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.4.0` instead.
 
 1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. Choose the [guided reviewer](#guided-review-without-openssl) or, alternatively, OpenSSL 3:
 
@@ -88,6 +88,27 @@ The local `approval/decide` line measures time to a signed decision, including a
 
 Add an optional policy field `opencode` with `executable` (absolute path to a trusted OpenCode V2 executable), `model` (`provider/model`) and, if needed, `credentialEnv` (the name of one provider environment variable ending in `_API_KEY`). The operator is responsible for provider access, cost and machine-wide configuration. The adapter uses `opencode --standalone run --format json --title … --model …` with a disposable home, tool denials and a JSON request on stdin. The signed decision shows the exact arguments in `request.action.args`. The answer must be one JSON object with a six-field `report` and `edits` containing `{file,text}` replacements. Invalid, truncated or repeated answers fail closed.
 
+### Named adapters and availability
+
+Instead of only `opencode`, name one or more adapters and select one explicitly per agent task:
+
+```json
+{
+  "opencode": { "executable": "/absolute/path/to/opencode", "model": "provider/model", "files": ["csv.js"] },
+  "adapters": {
+    "oc2": { "family": "opencode", "executable": "/absolute/path/to/opencode", "model": "provider/model" }
+  }
+}
+```
+
+Each adapter declares `family` (`opencode` or `codex`), `executable`, `model`, and optionally `credentialEnv`, `files`, `maxContextBytes` and `maxOutputTokens`. A task selects its adapter with `"adapter": "oc2"`. With a single adapter, or the legacy `opencode` block, no selection is needed; with more than one, an agent task must declare its adapter. No adapter or account is ever chosen implicitly, and the adapter name, family, model, arguments, permissions and limits are part of the signed decision.
+
+Call `check_adapter` (read-only) to verify a configured adapter before deciding. It runs only `--version` for the policy-defined executable in a clean, disposable environment and reports the version, whether the configured credential variable exists (never its value), permissions and limits. It never contacts a provider. A missing adapter executable no longer prevents the server from starting: it is reported as unavailable and the executable is re-checked against the project immediately before every run.
+
+### Codex is not supported for real use
+
+The `codex` adapter family ships **contract-only**. Its documented controls (read-only sandbox, `--ask-for-approval never`, disabled shell and web search, `--ephemeral`, an isolated `CODEX_HOME` and an explicit `CODEX_API_KEY`) do not prevent the agent from reading host files accessible to the operator, so its isolation is not equivalent to OpenCode's proposal-only profile. Delegation to Codex is refused at workflow creation and at dispatch with guidance, and nothing re-routes the task to another adapter. The contract is exercised only by simulated executables; see [the decision record](research/adf-26/decisions.md). Do not configure a Codex adapter for real work until a verified smoke test is recorded.
+
 **Upgrade from 2.2.0 or earlier before delegating.** With those adapters, OpenCode 2.4.2 sends the assignment a second time to generate a session title, possibly to a model the policy does not name. See the [evidence](https://github.com/alfredo-petri/ai-dev-framework/blob/master/docs/research/adf-25/report.md).
 
 ### Limits and usage
@@ -96,8 +117,8 @@ Add an optional policy field `opencode` with `executable` (absolute path to a tr
 | --- | --- |
 | Duration | `timeoutMs` stops the whole process group |
 | Attempts | One signature per attempt; nothing is retried without a new one |
-| Output | `opencode.maxOutputTokens` (optional) caps each model response |
-| Input | `opencode.maxContextBytes` |
+| Output | `maxOutputTokens` per adapter (optional) caps each model response |
+| Input | `maxContextBytes` per adapter |
 | Stop | Disconnect or cancel the request. `cancel_workflow` also invalidates the workflow |
 
 These limits do not set a spending cap. OpenCode can continue a truncated answer up to two times and can retry a failed provider request within one attempt, so set a limit in the provider account as well. A truncated answer is never accepted.
@@ -180,7 +201,7 @@ Compare `running`, `global` (package at the configured prefix, or null), `target
 
 ## State and trust boundary
 
-SQLite state lives in `~/.adf-runtime/<project digest>/state.sqlite`. It includes plans, signatures, attempts, reports and accepted file replacements; protect it as project data. `review POLICY metrics` prints aggregated daily counts and cumulative milliseconds by operation, outcome and package version. The runtime retains 30 days of these local metrics during use and sends none externally. Workflow records remain until the operator removes that project's state while disconnected. After a host crash, reconcile any residual `attempt-*` directory or `~/.adf-runtime/install.lock` with running processes before removing it.
+SQLite state lives in `~/.adf-runtime/<project digest>/state.sqlite`. It includes plans, signatures, attempts, reports and accepted file replacements; protect it as project data. `review POLICY metrics` prints aggregated daily counts and cumulative milliseconds by operation, outcome and package version. The runtime retains 30 days of these local metrics during use and sends none externally. Each dispatch records one `adapter/dispatch` row whose outcome is a fixed `family/result` label (`verified`, `verifier-failed`, `contract`, `timeout`, `cancelled`, `auth`, `unavailable`, `refused` or `execution`); no adapter name, model or path is stored. Workflow records remain until the operator removes that project's state while disconnected. After a host crash, reconcile any residual `attempt-*` directory or `~/.adf-runtime/install.lock` with running processes before removing it.
 
 Trust the OS account, policy, executables, configuration, npm installation and state directory. Keep them outside agent write access. The runtime controls its own actions, not other tools on the host. A Git worktree separates files, **not** OS permissions. Only configure trusted verifiers that safely handle untrusted data; use independently sandboxed executables for builds or arbitrary code. No shell strings are accepted from MCP. Commands have a timeout and a 256 KiB combined output limit. The framework has no general rollback mechanism for host effects.
 
