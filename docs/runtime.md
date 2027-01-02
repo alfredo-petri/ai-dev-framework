@@ -4,7 +4,7 @@
 
 ## First check
 
-Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.2.0` instead.
+Use Node 22.13+, Git and a POSIX host. Node 22.12 needs `--experimental-sqlite` before the CLI path. Run `npm ci --ignore-scripts` from this checkout. The examples use `node bin/cli.js` from here. With the published package on Node 22.13+, use `npx -y @alfredo-petri/ai-dev-framework@2.3.0` instead.
 
 1. On the **reviewer's machine**, use a dedicated Ed25519 signing key. Choose the [guided reviewer](#guided-review-without-openssl) or, alternatively, OpenSSL 3:
 
@@ -86,7 +86,35 @@ The local `approval/decide` line measures time to a signed decision, including a
 
 ## Delegation and recovery
 
-Add an optional policy field `opencode` with `executable` (absolute path to a trusted OpenCode V2 executable), `model` (`provider/model`) and, if needed, `credentialEnv` (the name of one provider environment variable ending in `_API_KEY`). The operator is responsible for provider access, cost and machine-wide configuration. The adapter uses `opencode --standalone run --model …` with a disposable home, tool denials and a JSON request on stdin. It expects one JSON object on stdout with a six-field `report` and `edits` containing `{file,text}` replacements. Invalid output fails closed.
+Add an optional policy field `opencode` with `executable` (absolute path to a trusted OpenCode V2 executable), `model` (`provider/model`) and, if needed, `credentialEnv` (the name of one provider environment variable ending in `_API_KEY`). The operator is responsible for provider access, cost and machine-wide configuration. The adapter uses `opencode --standalone run --format json --title … --model …` with a disposable home, tool denials and a JSON request on stdin. The signed decision shows the exact arguments in `request.action.args`. The answer must be one JSON object with a six-field `report` and `edits` containing `{file,text}` replacements. Invalid, truncated or repeated answers fail closed.
+
+**Upgrade from 2.2.0 or earlier before delegating.** With those adapters, OpenCode 2.4.2 sends the assignment a second time to generate a session title, possibly to a model the policy does not name. See the [evidence](https://github.com/alfredo-petri/ai-dev-framework/blob/master/docs/research/adf-25/report.md).
+
+### Limits and usage
+
+| Limit | Where |
+| --- | --- |
+| Duration | `timeoutMs` stops the whole process group |
+| Attempts | One signature per attempt; nothing is retried without a new one |
+| Output | `opencode.maxOutputTokens` (optional) caps each model response |
+| Input | `opencode.maxContextBytes` |
+| Stop | Disconnect or cancel the request. `cancel_workflow` also invalidates the workflow |
+
+These limits do not set a spending cap. OpenCode can continue a truncated answer up to two times and can retry a failed provider request within one attempt, so set a limit in the provider account as well. A truncated answer is never accepted.
+
+`get_workflow_status` shows `usage` for the latest attempt of each task: steps, input, output, reasoning and cache tokens, and `cost` in US dollars as calculated by OpenCode. Missing usage is left out. `cost` is null when OpenCode reports 0, because it does the same for a model without a price. Interrupted attempts can consume tokens that are not reported.
+
+### Try a delegation end to end
+
+`node examples/delegate.js` runs one assignment, then two independent ones with a planned failure, a retry of only the failed part and a combined check. It uses synthetic CSV data and a disposable home.
+
+| Command | What is real |
+| --- | --- |
+| `node examples/delegate.js` | The runtime and signatures. The adapter is simulated. |
+| `… --opencode /path/to/opencode` | Also the OpenCode process. The provider is a local fake. |
+| `… --opencode /path/to/opencode --model PROVIDER/MODEL --credential-env NAME_API_KEY --approver reviewer.pub --max-output-tokens 2000` | Also the provider. **This can cost money.** |
+
+The first two sign with a temporary test key. The third sends three assignments to the provider and pauses before each attempt and the final check until your reviewer signs the exported decision. Anything other than `signed` stops it. The credential stays in the environment of that process. If a real answer fails its check, the run stops and reports it; the example does not keep trying. The report separates simulated, local and real results and never integrates the files.
 
 ### Choose what leaves the project
 
@@ -156,4 +184,4 @@ SQLite state lives in `~/.adf-runtime/<project digest>/state.sqlite`. It include
 
 Trust the OS account, policy, executables, configuration, npm installation and state directory. Keep them outside agent write access. The runtime controls its own actions, not other tools on the host. A Git worktree separates files, **not** OS permissions. Only configure trusted verifiers that safely handle untrusted data; use independently sandboxed executables for builds or arbitrary code. No shell strings are accepted from MCP. Commands have a timeout and a 256 KiB combined output limit. The framework has no general rollback mechanism for host effects.
 
-`node --test test/runtime.test.js` runs a real stdio client, SQLite, independent test signatures, Git and local npm installations in disposable homes. A protocol fixture replaces the model and a local archive replaces the registry. This tests the adapter contract, not a live model's behavior or availability.
+`node --test test/runtime.test.js` runs a real stdio client, SQLite, independent test signatures, Git and local npm installations in disposable homes. A protocol fixture replaces the model and a local archive replaces the registry. `ADF_E2E_OPENCODE=/path/to/opencode node --test test/delegate.test.js` adds the real OpenCode process with a fake local provider. Neither tests a live model's behavior or availability.

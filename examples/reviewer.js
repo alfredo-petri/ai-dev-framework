@@ -60,7 +60,7 @@ function describe(bytes) {
     } : {
       Revision: action.plan.revision, Task: action.task, Command: action.check,
       Scope: action.files, Source: action.source, 'Predecessor inputs': action.inputs,
-      ...(agent ? { Destination: action.adapter, 'Outgoing context': action.context,
+      ...(agent ? { Destination: action.adapter, Arguments: action.args, 'Outgoing context': action.context,
         'Local verification': action.verifierFiles } : {}),
     }),
   };

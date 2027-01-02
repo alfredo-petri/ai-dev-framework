@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 const { z } = require('zod');
 const { planInput, planChange } = require('../workflow');
 const { digest, filename, id, readFiles } = require('./workspace');
-const { assignment, runTask } = require('./runner');
+const { adapterArgs, assignment, runTask } = require('./runner');
 
 const input = planInput.extend({
   tasks: z.array(planInput.shape.tasks.element.extend({
@@ -69,7 +69,7 @@ function workflows(store, roles) {
         source, files: task.agent ? [...task.files, ...(task.readFiles ?? [])] : policy.files,
         check: policy.checks[task.check],
         ...(task.agent ? {
-          adapter: policy.opencode, context: packet?.context ?? prior?.context, verifierFiles: policy.files,
+          adapter: policy.opencode, args: adapterArgs(policy.opencode), context: packet?.context ?? prior?.context, verifierFiles: policy.files,
         } : {}),
         ...(task.role ? { guidance: digest(roles.get(task.role)) } : {}),
         inputs: parents.map(p => ({ approval: p.attempt?.id, artifact: p.result?.artifactDigest })),
@@ -101,7 +101,7 @@ function workflows(store, roles) {
     const tasks = [...flow.tasks.values()].map(({ task, state, attempt, result }) => ({
       id: task.id, owner: task.owner, state, approvalId: attempt?.id,
       code: result?.code, reason: result?.reason, outputDigest: result?.outputDigest,
-      artifactDigest: result?.artifactDigest, report: result?.report,
+      artifactDigest: result?.artifactDigest, report: result?.report, usage: result?.usage,
     }));
     const history = store.all(`SELECT h.request,h.state,h.at,r.task FROM history h JOIN requests r
       ON h.request=r.id WHERE r.flow=? ORDER BY h.rowid DESC LIMIT 128`, id).reverse();
@@ -154,7 +154,7 @@ function workflows(store, roles) {
       result = await runTask(store, item.task, files, guard, item.input);
       guard();
     } catch (error) {
-      result = { state: 'failed', reason: error.message.slice(0, 250) };
+      result = { state: 'failed', reason: error.message.slice(0, 250), ...(error.usage ? { usage: error.usage } : {}) };
     }
     return store.finish(approvalId, result);
   }
