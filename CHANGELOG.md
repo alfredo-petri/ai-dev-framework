@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.4.0
+
+- Name adapters in the policy (`adapters: {name: {family, executable, model, ...}}`) and select one explicitly per agent task with `task.adapter`. With a single adapter, or the legacy `opencode` block, the behavior is unchanged; with more than one, an agent task must declare its adapter. No adapter or account is ever switched automatically, and the adapter name, family, model, arguments, permissions and limits are part of the signed decision.
+- Add the read-only `check_adapter` tool: it runs only `--version` for a policy-defined executable in a clean, disposable environment and reports the version, credential presence (never the value), permissions and limits. A missing adapter executable no longer prevents the server from starting; it is reported and re-checked immediately before any run.
+- Ship the Codex CLI adapter as a contract-only family. Codex is not supported for real use: its isolation is not yet verified against a real client, so delegation to Codex is refused at workflow creation and at dispatch with guidance, and nothing re-routes the task to another adapter.
+- Record each dispatch in the local `adapter/dispatch` metric with a fixed `family/result` label (verified, verifier-failed, contract, timeout, cancelled, auth, unavailable, refused, execution); no adapter name, model or path is stored. The supervised runtime now exposes 20 tools (6 read-only plus 14 runtime).
+
 ## v2.3.0
 
 - **Privacy fix for OpenCode delegation.** Earlier adapters let OpenCode send the assignment a second time to generate a session title, in some cases to a model outside the policy. Each approved dispatch now makes no title request, and the exact OpenCode arguments are part of the signed decision.

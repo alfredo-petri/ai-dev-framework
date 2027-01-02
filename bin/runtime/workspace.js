@@ -7,6 +7,18 @@ const digest = value => createHash('sha256').update(JSON.stringify(value)).diges
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 const absolute = z.string().refine(path.isAbsolute, 'Use an absolute path');
 const filename = z.string().max(200).regex(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$/);
+const adapterBase = {
+  executable: absolute,
+  credentialEnv: z.string().regex(/^[A-Z][A-Z0-9_]*_API_KEY$/).optional(),
+  files: z.array(filename).max(100).optional(),
+  maxContextBytes: z.int().min(1).max(524288).default(65536),
+  maxOutputTokens: z.int().min(1).max(200000).optional(),
+};
+const adapterEntry = z.discriminatedUnion('family', [
+  z.strictObject({ family: z.literal('opencode'), model: z.string().regex(/^[\w.-]+\/[\w./-]+$/), ...adapterBase }),
+  z.strictObject({ family: z.literal('codex'), model: z.string().min(1).max(200).regex(/^[A-Za-z0-9][\w./:-]*$/), ...adapterBase }),
+]);
+
 const policySchema = z.strictObject({
   project: absolute,
   files: z.array(filename).max(100),
@@ -23,6 +35,7 @@ const policySchema = z.strictObject({
     maxContextBytes: z.int().min(1).max(524288).default(65536),
     maxOutputTokens: z.int().min(1).max(200000).optional(),
   }).optional(),
+  adapters: z.record(id, adapterEntry).optional(),
   updates: z.strictObject({ prefix: absolute, npm: absolute }).optional(),
 });
 
@@ -34,10 +47,20 @@ function readPolicy(file) {
     throw new Error('Use a canonical project directory.');
   }
   for (const location of [file, ...Object.values(policy.checks).map(c => c.executable),
-    policy.opencode?.executable, policy.updates?.npm, policy.updates?.prefix]) {
+    policy.updates?.npm, policy.updates?.prefix]) {
     if (location && (fs.realpathSync(location) === root || fs.realpathSync(location).startsWith(root + '/'))) {
       throw new Error('Keep policy and trusted executables outside the project.');
     }
+  }
+  // Adapter executables may be absent (check_adapter reports them); still keep
+  // any existing executable outside the project. Re-checked before each run.
+  for (const executable of adapterExecutables(policy)) {
+    if (!outsideProject(executable, root)) {
+      throw new Error('Keep policy and trusted executables outside the project.');
+    }
+  }
+  if (policy.opencode && policy.adapters && Object.hasOwn(policy.adapters, 'opencode')) {
+    throw new Error('Duplicate adapter name: opencode');
   }
   if (policy.updates && fs.realpathSync(policy.updates.prefix) !== policy.updates.prefix) {
     throw new Error('Use a canonical npm prefix');
@@ -45,11 +68,32 @@ function readPolicy(file) {
   if (new Set(policy.files.map(f => f.toLowerCase())).size !== policy.files.length) {
     throw new Error('Duplicate file in policy');
   }
-  const delegated = policy.opencode?.files ?? [];
-  if (new Set(delegated).size !== delegated.length || delegated.some(f => !policy.files.includes(f))) {
-    throw new Error('OpenCode files must be a unique subset of project files');
+  for (const { name, files } of adapterAllowlists(policy)) {
+    const delegated = files ?? [];
+    if (new Set(delegated).size !== delegated.length || delegated.some(f => !policy.files.includes(f))) {
+      throw new Error(`${name === 'opencode' ? 'OpenCode' : name} files must be a unique subset of project files`);
+    }
   }
   return policy;
+}
+
+function adapterExecutables(policy) {
+  return [policy.opencode?.executable,
+    ...Object.values(policy.adapters ?? {}).map(adapter => adapter.executable)].filter(Boolean);
+}
+
+function adapterAllowlists(policy) {
+  const list = [];
+  if (policy.opencode) list.push({ name: 'opencode', files: policy.opencode.files });
+  for (const [name, cfg] of Object.entries(policy.adapters ?? {})) list.push({ name, files: cfg.files });
+  return list;
+}
+
+function outsideProject(executable, root) {
+  let real;
+  try { real = fs.realpathSync(executable); }
+  catch (error) { if (error.code === 'ENOENT') return true; throw error; }
+  return real !== root && !real.startsWith(root + '/');
 }
 
 // Read a finite, explicit set of ordinary files. Never walk directories or follow
