@@ -21,6 +21,7 @@ const policySchema = z.strictObject({
     credentialEnv: z.string().regex(/^[A-Z][A-Z0-9_]*_API_KEY$/).optional(),
     files: z.array(filename).max(100).optional(),
     maxContextBytes: z.int().min(1).max(524288).default(65536),
+    maxOutputTokens: z.int().min(1).max(200000).optional(),
   }).optional(),
   updates: z.strictObject({ prefix: absolute, npm: absolute }).optional(),
 });

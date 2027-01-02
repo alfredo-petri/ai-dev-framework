@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.0
+
+- **Privacy fix for OpenCode delegation.** Earlier adapters let OpenCode send the assignment a second time to generate a session title, in some cases to a model outside the policy. Each approved dispatch now makes no title request, and the exact OpenCode arguments are part of the signed decision.
+- Read OpenCode's JSON events. Reject incomplete, repeated or tool-using answers, keep provider messages out of errors, and report tokens and known cost in the workflow status. Adapters that print a single JSON object still work but must accept the new arguments.
+- Add the optional policy field `opencode.maxOutputTokens` and `examples/delegate.js`, an end-to-end delegation with a simulated adapter, a real OpenCode process with a fake local provider, or a provider you authorize.
+
 ## v2.2.0
 
 - Add the read-only `recommend_skills` tool. Send a request in English or Portuguese, with optional context and technologies, to get ordered catalog entries with reasons and missing signals. Ambiguous or contradictory requests return a question; unrelated requests return no match. `search_skills` and all 27 IDs are unchanged. The default server now has six tools, 19 with the supervised runtime.

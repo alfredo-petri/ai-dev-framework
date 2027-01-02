@@ -98,6 +98,46 @@ function assignment(adapter, task, snapshot, guidance) {
   return { input, context };
 }
 
+// --title stops OpenCode from generating one, which would send the same input in
+// a second request, possibly to another model. Shown in the signed request.
+const adapterArgs = ({ model }) => ['--standalone', 'run', '--format', 'json', '--title', 'ADF task', '--model', model];
+
+const tokens = z.number().int().nonnegative();
+const step = z.object({
+  reason: z.string(), cost: z.number().nonnegative(),
+  tokens: z.object({ input: tokens, output: tokens, reasoning: tokens, cache: z.object({ read: tokens, write: tokens }) }),
+});
+
+// OpenCode prints one JSON event per line. Accept exactly one finished answer.
+// Provider messages can echo private input, so only the error type is kept.
+function parseEvents(stdout, code) {
+  const read = text => { try { return JSON.parse(text); } catch { return null; } };
+  // An adapter may still print the bare proposal. It reports no usage.
+  const bare = read(stdout);
+  if (code === 0 && bare && !Object.hasOwn(bare, 'type')) return { result: bare };
+  const events = stdout.split('\n').filter(line => line.trim()).map(read);
+  const of = type => events.filter(event => event?.type === type);
+  const steps = of('step_finish').map(({ part }) => step.safeParse(part));
+  const sum = pick => steps.reduce((total, { data }) => total + pick(data), 0);
+  const usage = steps.length && steps.every(s => s.success) ? {
+    steps: steps.length, inputTokens: sum(s => s.tokens.input), outputTokens: sum(s => s.tokens.output),
+    reasoningTokens: sum(s => s.tokens.reasoning), cacheReadTokens: sum(s => s.tokens.cache.read),
+    cacheWriteTokens: sum(s => s.tokens.cache.write),
+    // OpenCode reports 0 when it has no price, so 0 is not a known cost.
+    cost: sum(s => s.cost) || null,
+  } : undefined;
+  const fail = message => { throw Object.assign(new Error(message), { usage }); };
+  const [failure] = of('error');
+  if (code !== 0 || failure) {
+    const type = failure?.error?.type;
+    fail(`OpenCode did not complete${/^[\w.-]{1,60}$/.test(type) ? ` (${type})` : ''}`);
+  }
+  const answers = of('text');
+  if (events.some(event => !['step_start', 'text', 'step_finish'].includes(event?.type)) ||
+      answers.length !== 1 || steps.length !== 1 || steps[0].data?.reason !== 'stop') fail('Invalid OpenCode handoff');
+  return { result: read(answers[0].part?.text), usage };
+}
+
 async function delegate(adapter, task, input, options) {
   if (!input || Buffer.byteLength(input) > adapter.maxContextBytes) throw new Error('Invalid delegation context');
   const env = { ...options.env };
@@ -106,6 +146,10 @@ async function delegate(adapter, task, input, options) {
     permissions: [{ action: '*', resource: '*', effect: 'deny' }],
     policies: [{ action: 'tool.use', resource: '*', effect: 'deny' }],
   };
+  if (adapter.maxOutputTokens) {
+    const [provider, ...model] = adapter.model.split('/');
+    config.providers = { [provider]: { models: { [model.join('/')]: { limit: { output: adapter.maxOutputTokens } } } } };
+  }
   const configDir = path.join(env.HOME, '.config/opencode');
   fs.mkdirSync(configDir, { recursive: true });
   fs.writeFileSync(path.join(configDir, 'opencode.json'), JSON.stringify(config));
@@ -113,26 +157,22 @@ async function delegate(adapter, task, input, options) {
     if (!process.env[adapter.credentialEnv]) throw new Error('Missing operator-configured provider credential');
     env[adapter.credentialEnv] = process.env[adapter.credentialEnv];
   }
-  const response = await execute(adapter.executable, ['--standalone', 'run', '--model', adapter.model],
-    { ...options, env, input });
-  if (response.code !== 0) throw new Error('OpenCode did not complete');
-  let result;
-  try { result = JSON.parse(response.stdout); }
-  catch { throw new Error('Invalid OpenCode handoff'); }
+  const response = await execute(adapter.executable, adapterArgs(adapter), { ...options, env, input });
+  const { result, usage } = parseEvents(response.stdout, response.code);
+  const fail = message => { throw Object.assign(new Error(message), { usage }); };
   if (result?.needsContext === true && Object.keys(result).length === 1) {
-    throw new Error('Insufficient context. Review missing inputs and submit a revised workflow for new approval.');
+    fail('Insufficient context. Review missing inputs and submit a revised workflow for new approval.');
   }
   const parsed = proposal.safeParse(result);
-  if (!parsed.success) throw new Error('Invalid OpenCode handoff');
-  result = parsed.data;
+  if (!parsed.success) fail('Invalid OpenCode handoff');
   const seen = new Set();
-  for (const { file, text } of result.edits) {
+  for (const { file, text } of parsed.data.edits) {
     if (!task.files.includes(file) || seen.has(file) || text.includes('\0') || Buffer.byteLength(text) > 65536) {
-      throw new Error('Invalid or out-of-scope edit');
+      fail('Invalid or out-of-scope edit');
     }
     seen.add(file);
   }
-  return result;
+  return { ...parsed.data, ...(usage ? { usage } : {}) };
 }
 
 async function runTask(store, task, inputs, guard, agentInput) {
@@ -144,6 +184,7 @@ async function runTask(store, task, inputs, guard, agentInput) {
     const options = { cwd: home, env: environment(home), timeoutMs: policy.timeoutMs, guard };
     // Agents submit proposals, never paths to read or commands to execute.
     const output = task.agent ? await delegate(policy.opencode, task, agentInput, options) : { edits: [] };
+    const { usage } = output;
     const files = { ...inputs, ...Object.fromEntries(output.edits.map(e => [e.file, e.text])) };
     guard();
     const tree = worktree(dir, files);
@@ -155,11 +196,11 @@ async function runTask(store, task, inputs, guard, agentInput) {
     return {
       state: result.code === 0 ? 'passed' : 'failed', code: result.code,
       outputDigest: digest(result), artifactDigest: digest(actual),
-      ...(result.code === 0 ? output : {}),
+      ...(result.code === 0 ? output : usage ? { usage } : {}),
     };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
-module.exports = { assignment, runTask, execute, environment };
+module.exports = { adapterArgs, assignment, parseEvents, runTask, execute, environment };

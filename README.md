@@ -102,7 +102,9 @@ On a POSIX host with Node 22.13+ and Git, [configure a policy and an independent
 | Authorize and verify an action | `request_approval`, `run_command`, `dispatch_subagent`, `validate_handoff` |
 | Keep the framework current | `search_update`, `update_framework` |
 
-The runtime returns proposed changes for human integration. Update tools compare the running version, the package at the operator's prefix and npm. They do not rewrite a client's pinned command. The OpenCode delegation adapter is tested against a protocol fixture, not yet against a live model.
+The runtime returns proposed changes for human integration. Update tools compare the running version, the package at the operator's prefix and npm. They do not rewrite a client's pinned command. The OpenCode delegation adapter is tested with the real OpenCode 2.4.2 process and a fake local provider, [not yet with a live model](https://github.com/alfredo-petri/ai-dev-framework/blob/master/docs/research/adf-25/report.md). Try it with `node examples/delegate.js`.
+
+**Delegating with 2.2.0 or earlier?** Upgrade first. OpenCode sends the assignment a second time to create a title, possibly to another model.
 
 **Before delegating with 2.1.0 or later**, review the [task's input scope](docs/runtime.md#choose-what-leaves-the-project). For example, `files: ["csv.js"]` allows a proposal for that file. To supply a read-only dependency, add `readFiles: ["schema.txt"]` and allow both paths in the operator's `opencode.files`. Check the outgoing bytes, model and verifier scope before signing. **The 2.0.0 adapter sends all policy files**; reconnect to 2.1.0 or later before relying on task-level limits.
 

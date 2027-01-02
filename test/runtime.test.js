@@ -254,7 +254,7 @@ test('parallel OpenCode contract: partial failure, scoped retry, combined CSV ch
     const { task, files, guidance } = JSON.parse(input);
     fs.appendFileSync(${JSON.stringify(attempts + '.jsonl')}, input);
     const config = JSON.parse(fs.readFileSync('.config/opencode/opencode.json'));
-    if (process.argv.slice(2).join(' ') !== '--standalone run --model test/model' ||
+    if (JSON.stringify(process.argv.slice(2)) !== JSON.stringify(['--standalone','run','--format','json','--title','ADF task','--model','test/model']) ||
         config.permissions[0].effect !== 'deny' || !guidance.includes('refactor-engineer')) process.exit(1);
     const counter = ${JSON.stringify(attempts)};
     fs.appendFileSync(counter, task.id + '\\n');
